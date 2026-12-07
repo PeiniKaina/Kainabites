@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">KainaBites</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_ask_ai">Ask AI</string>
+    <string name="nav_platform">Platform</string>
+    <string name="hero_tagline">What are you craving in Belize?</string>
+    <string name="search_hint">Search Punta Gorda, hudut, conch fritters, vegan…</string>
+    <string name="closest_match">Closest Match</string>
+    <string name="explore_platform">Explore Platform</string>
+    <string name="tell_me_cta">Tell Me What to Eat</string>
+    <string name="ai_firebase_notice">Powered by Gemini via Firebase AI Logic — analyzing time of day, order history, and live vendor stock.</string>
+    <string name="grace_kennedy_partner">Official Partner • Grace Kennedy Brands</string>
+    <string name="delivery_label">Delivery</string>
+    <string name="pickup_label">Pickup Nearby</string>
+</resources>

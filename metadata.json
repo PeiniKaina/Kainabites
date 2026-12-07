@@ -1,0 +1,6 @@
+{
+  "name": "KainaBites",
+  "description": "Smart Meal Discovery Engine and Belizean food delivery app with AI craving recommendations, proximity search, Grace Kennedy partnerships, and dynamic vendor availability.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
