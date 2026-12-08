@@ -31,14 +31,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -83,6 +88,8 @@ import com.example.data.model.MealSearchResult
 import com.example.data.model.MealTag
 import com.example.data.model.MealTagCategory
 import com.example.domain.ServiceSearchResult
+import com.example.domain.SupplierSearchResult
+import com.example.ui.theme.ReefError
 import com.example.ui.theme.ReefSuccess
 import com.example.ui.theme.TabularPriceStyle
 import kotlin.math.roundToInt
@@ -228,6 +235,8 @@ fun MealResultCard(
     result: MealSearchResult,
     fulfillmentMode: FulfillmentMode,
     onOrderClick: (MealSearchResult) -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -330,15 +339,35 @@ fun MealResultCard(
                         )
                     }
 
-                    Button(
-                        onClick = { onOrderClick(result) },
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 40.dp)
-                            .testTag("order_btn_${result.meal.id}"),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("Order", style = MaterialTheme.typography.labelLarge)
+                        if (onToggleFavorite != null) {
+                            IconButton(
+                                onClick = onToggleFavorite,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("fav_btn_${result.meal.id}")
+                            ) {
+                                Icon(
+                                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                    contentDescription = if (isFavorite) "Remove from favorites" else "Save to favorites",
+                                    tint = if (isFavorite) ReefError else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = { onOrderClick(result) },
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 40.dp)
+                                .testTag("order_btn_${result.meal.id}"),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text("Order", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
             }
@@ -351,6 +380,81 @@ fun MealResultCard(
                     .size(104.dp)
                     .clip(RoundedCornerShape(12.dp))
             )
+        }
+    }
+}
+
+@Composable
+fun SupplierSearchResultCard(
+    result: SupplierSearchResult,
+    onRequestQuote: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val prod = result.product
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("supplier_search_card_${prod.id}"),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = CircleShape,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Storefront,
+                            contentDescription = "Local Supplier",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = prod.productName,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${prod.supplierName} • ${prod.district.removeSuffix(" District")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "BZ$${"%.2f".format(prod.priceBzd)} / ${prod.unitLabel}",
+                        style = TabularPriceStyle.copy(fontSize = MaterialTheme.typography.labelMedium.fontSize),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(
+                onClick = onRequestQuote,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Quote", style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
@@ -843,10 +947,14 @@ fun VoiceSearchModalSheet(
 fun OrderCheckoutSheet(
     mealResult: MealSearchResult,
     fulfillmentMode: FulfillmentMode,
-    onConfirmOrder: (BelizeBankMethod) -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
+    onConfirmOrder: (BelizeBankMethod, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedBank by remember { mutableStateOf(BelizeBankMethod.BELIZE_BANK) }
+    var quantity by remember(mealResult.meal.id) { mutableStateOf(1) }
+    val totalBzd = mealResult.meal.priceBzd * quantity
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -862,8 +970,19 @@ fun OrderCheckoutSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Dish Details & Order", style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close checkout")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onToggleFavorite != null) {
+                        IconButton(onClick = onToggleFavorite) {
+                            Icon(
+                                imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = if (isFavorite) "Remove favorite" else "Save favorite",
+                                tint = if (isFavorite) ReefError else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "Close checkout")
+                    }
                 }
             }
 
@@ -941,9 +1060,52 @@ fun OrderCheckoutSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text("Quantity", style = MaterialTheme.typography.titleSmall)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    IconButton(
+                                        onClick = { if (quantity > 1) quantity-- },
+                                        enabled = quantity > 1,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Remove, contentDescription = "Decrease quantity", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                Text(
+                                    text = "$quantity",
+                                    style = TabularPriceStyle,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    IconButton(
+                                        onClick = { if (quantity < 20) quantity++ },
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Add, contentDescription = "Increase quantity", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text("Total (BZD)", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                text = "BZ$${"%.2f".format(mealResult.meal.priceBzd)}",
+                                text = "BZ$${"%.2f".format(totalBzd)}",
                                 style = TabularPriceStyle.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize),
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -993,7 +1155,7 @@ fun OrderCheckoutSheet(
 
             Spacer(Modifier.height(16.dp))
             Button(
-                onClick = { onConfirmOrder(selectedBank) },
+                onClick = { onConfirmOrder(selectedBank, quantity) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
@@ -1001,7 +1163,7 @@ fun OrderCheckoutSheet(
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("Place Order • BZ$${"%.2f".format(mealResult.meal.priceBzd)}")
+                Text("Place Order • BZ$${"%.2f".format(totalBzd)}")
             }
         }
     }

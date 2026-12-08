@@ -35,7 +35,9 @@ data class OrderHistoryEntity(
     val priceBzd: Double,
     val fulfillmentMode: String,
     val paymentMethod: String,
-    val orderedAtMillis: Long
+    val orderedAtMillis: Long,
+    val quantity: Int = 1,
+    val status: String = "PREPARING"
 )
 
 @Entity(tableName = "supplier_products")
@@ -63,4 +65,10 @@ data class CustomDailyMealEntity(
     val isDailySpecial: Boolean,
     val sourceChannel: String,
     val createdAtMillis: Long
+)
+
+@Entity(tableName = "favorite_meals")
+data class FavoriteMealEntity(
+    @PrimaryKey val mealId: String,
+    val savedAtMillis: Long
 )

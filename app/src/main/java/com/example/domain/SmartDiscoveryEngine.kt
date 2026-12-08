@@ -1,5 +1,6 @@
 package com.example.domain
 
+import com.example.data.local.SupplierProductEntity
 import com.example.data.local.UserPreferencesEntity
 import com.example.data.model.AvailabilityStatus
 import com.example.data.model.FulfillmentMode
@@ -21,9 +22,18 @@ data class ServiceSearchResult(
     val matchScore: Int
 )
 
-object SmartDiscoveryEngine {
+data class SupplierSearchResult(
+    val product: SupplierProductEntity,
+    val matchScore: Int
+)
 
-    private val zoneCache = mutableMapOf<String, List<MealSearchResult>>()
+data class MealSearchOutcome(
+    val localMatches: List<MealSearchResult>,
+    val allBelizeFallbackMatches: List<MealSearchResult>,
+    val filteredOutByDietaryOrSoldOut: Int
+)
+
+object SmartDiscoveryEngine {
 
     private val synonymMap: Map<String, List<String>> = mapOf(
         "crunchy" to listOf("crispy", "fried", "conch fritters", "garnaches", "fry jacks"),
@@ -34,9 +44,9 @@ object SmartDiscoveryEngine {
         "vegano" to listOf("vegan", "ital", "vegetarian"),
         "picante" to listOf("spicy", "habanero", "chili", "scotch bonnet"),
         "mariscos" to listOf("seafood", "conch", "shrimp", "lobster", "hudut", "ceviche"),
-        "desayuno" to listOf("breakfast", "fry jacks", "tacos"),
-        "postre" to listOf("dessert", "sweet", "coconut tart"),
-        "dulce" to listOf("sweet", "dessert", "mango"),
+        "desayuno" to listOf("breakfast", "fry jacks", "tacos", "johnny cakes"),
+        "postre" to listOf("dessert", "sweet", "coconut tart", "cacao"),
+        "dulce" to listOf("sweet", "dessert", "mango", "cacao"),
         "barato" to listOf("budget"),
         "cheap" to listOf("budget"),
         "chicken stew" to listOf("stew chicken"),
@@ -45,10 +55,23 @@ object SmartDiscoveryEngine {
         "arroz" to listOf("rice"),
         "cerdo" to listOf("pork"),
         "sin gluten" to listOf("gluten-free", "gluten free"),
+        "drinks" to listOf("drink", "cooler", "shake", "juice", "cacao", "coconut water", "beverage"),
+        "drink" to listOf("drinks", "cooler", "shake", "juice", "cacao", "coconut water", "beverage"),
+        "beverage" to listOf("drink", "drinks", "cooler", "shake", "juice"),
+        "bebida" to listOf("drink", "drinks", "cooler", "shake", "juice"),
+        "chocolate" to listOf("cacao", "cocoa"),
+        "cocoa" to listOf("cacao", "chocolate"),
+        "snack" to listOf("garnaches", "panades", "fritters", "johnny cakes", "tart"),
         "plomero" to listOf("plumber"),
         "electricista" to listOf("electrician"),
         "pg" to listOf("punta gorda", "toledo"),
         "punta gorda" to listOf("toledo", "punta gorda town")
+    )
+
+    private val crossDistrictKeywords = listOf(
+        "belmopan", "san pedro", "ambergris", "dangriga", "stann creek", "placencia",
+        "punta gorda", "toledo", "pg", "san ignacio", "santa elena", "cayo",
+        "orange walk", "corozal", "belize city", "belize district"
     )
 
     fun distanceMiles(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -126,10 +149,13 @@ object SmartDiscoveryEngine {
     }
 
     fun isServiceIntent(query: String): Boolean {
-        val q = query.lowercase()
+        val q = normalizeQuery(query)
         return listOf("plumber", "plomero", "plumbing", "electrician", "electricista", "wiring", "leak", "repair")
             .any { it in q }
     }
+
+    fun normalizeQuery(query: String): String =
+        query.trim().replace(Regex("\\s+"), " ").lowercase()
 
     fun searchMeals(
         query: String,
@@ -139,59 +165,90 @@ object SmartDiscoveryEngine {
         closestMatchMode: Boolean,
         userLat: Double,
         userLng: Double,
-        zoneCacheKey: String,
+        zoneCacheKey: String = "",
         meals: List<MealItem>,
         vendorsById: Map<String, Vendor>,
         availabilityMap: Map<String, Pair<AvailabilityStatus, Boolean>>,
-        preferences: UserPreferencesEntity?
+        preferences: UserPreferencesEntity?,
+        searchAllBelize: Boolean = false
     ): List<MealSearchResult> {
-        val cleanQuery = query.trim().lowercase()
-        val cacheKey = "$zoneCacheKey|$cleanQuery|${selectedTags.sortedBy { it.name }.joinToString(",")}|$fulfillmentMode|$radiusMiles|$closestMatchMode|${preferences?.dislikesPork}|${preferences?.prefersSeafood}|${preferences?.veganOnly}|${preferences?.glutenFreeOnly}|${availabilityMap.hashCode()}|${meals.size}|${meals.hashCode()}"
-        zoneCache[cacheKey]?.let { return it }
+        val outcome = searchMealsWithRecovery(
+            query = query,
+            selectedTags = selectedTags,
+            fulfillmentMode = fulfillmentMode,
+            radiusMiles = radiusMiles,
+            closestMatchMode = closestMatchMode,
+            userLat = userLat,
+            userLng = userLng,
+            meals = meals,
+            vendorsById = vendorsById,
+            availabilityMap = availabilityMap,
+            preferences = preferences,
+            searchAllBelize = searchAllBelize
+        )
+        return outcome.localMatches
+    }
 
+    fun searchMealsWithRecovery(
+        query: String,
+        selectedTags: Set<MealTag>,
+        fulfillmentMode: FulfillmentMode,
+        radiusMiles: Int,
+        closestMatchMode: Boolean,
+        userLat: Double,
+        userLng: Double,
+        meals: List<MealItem>,
+        vendorsById: Map<String, Vendor>,
+        availabilityMap: Map<String, Pair<AvailabilityStatus, Boolean>>,
+        preferences: UserPreferencesEntity?,
+        searchAllBelize: Boolean = false
+    ): MealSearchOutcome {
+        val cleanQuery = normalizeQuery(query)
         val expandedTokens = expandQueryTokens(cleanQuery)
-        val results = mutableListOf<MealSearchResult>()
+        val crossDistrictMention = crossDistrictKeywords.any { it in cleanQuery }
+
+        val localResults = mutableListOf<MealSearchResult>()
+        val nationwideFallback = mutableListOf<MealSearchResult>()
+        var hiddenByDietaryOrSoldOut = 0
 
         for (meal in meals) {
             val vendor = vendorsById[meal.vendorId] ?: continue
             val (effectiveAvail, isSpecial) = availabilityMap[meal.id]
                 ?: (meal.defaultAvailability to meal.defaultDailySpecial)
 
-            // Dynamic vendor availability sync: hide Sold Out meals from customer discovery
-            if (effectiveAvail == AvailabilityStatus.SOLD_OUT) continue
+            val textScore = if (cleanQuery.isNotBlank()) {
+                computeFuzzyTextScore(expandedTokens, cleanQuery, meal, vendor)
+            } else {
+                0
+            }
+            if (cleanQuery.isNotBlank() && textScore <= 0) continue
 
-            // Fulfillment mode filter
-            if (fulfillmentMode == FulfillmentMode.DELIVERY && !vendor.supportsDelivery) continue
-            if (fulfillmentMode == FulfillmentMode.PICKUP_NEARBY && !vendor.supportsPickup) continue
+            // Track dishes that matched the user's text query but were hidden by availability/dietary rules
+            val soldOut = effectiveAvail == AvailabilityStatus.SOLD_OUT
+            val blockedByFulfillment =
+                (fulfillmentMode == FulfillmentMode.DELIVERY && !vendor.supportsDelivery) ||
+                    (fulfillmentMode == FulfillmentMode.PICKUP_NEARBY && !vendor.supportsPickup)
+            val blockedByDietary =
+                (preferences?.dislikesPork == true && meal.containsPork) ||
+                    (preferences?.veganOnly == true && MealTag.VEGAN !in meal.tags) ||
+                    (preferences?.glutenFreeOnly == true && MealTag.GLUTEN_FREE !in meal.tags)
 
-            // User dietary hard preferences
-            if (preferences?.dislikesPork == true && meal.containsPork) continue
-            if (preferences?.veganOnly == true && MealTag.VEGAN !in meal.tags) continue
-            if (preferences?.glutenFreeOnly == true && MealTag.GLUTEN_FREE !in meal.tags) continue
+            if (soldOut || blockedByFulfillment || blockedByDietary) {
+                if (cleanQuery.isNotBlank() && textScore > 0) {
+                    hiddenByDietaryOrSoldOut++
+                }
+                continue
+            }
 
             // Selected tag filter (must match all selected tags)
             if (selectedTags.isNotEmpty() && !selectedTags.all { it in meal.tags }) continue
 
             val dist = distanceMiles(userLat, userLng, vendor.latitude, vendor.longitude)
-            // When in Closest Match mode or default radius filtering, widen radius when searching any District, Town, or City
-            val crossDistrictMention = listOf(
-                "belmopan", "san pedro", "ambergris", "dangriga", "stann creek", "placencia",
-                "punta gorda", "toledo", "pg", "san ignacio", "santa elena", "cayo",
-                "orange walk", "corozal", "belize city", "belize district"
-            ).any { it in cleanQuery }
-            if (!crossDistrictMention && dist > radiusMiles.toDouble()) {
-                // Keep ultra-high text matches only if user didn't enable Closest Match
-                if (closestMatchMode || cleanQuery.isBlank()) continue
-            }
-
             val reasons = mutableListOf<String>()
-            var score = 55
+            var score = 55 + textScore
 
             if (cleanQuery.isNotBlank()) {
-                val textScore = computeFuzzyTextScore(expandedTokens, cleanQuery, meal, vendor)
-                if (textScore <= 0) continue
-                score += textScore
-                reasons.add("Matches \"$query\"")
+                reasons.add("Matches \"${query.trim()}\"")
             }
 
             if (selectedTags.isNotEmpty()) {
@@ -211,7 +268,6 @@ object SmartDiscoveryEngine {
                 reasons.add("Today's Special")
             }
 
-            // Proximity boost (closer = higher score)
             val proximityBoost = ((10.0 - dist.coerceAtMost(10.0)) * 3.0).toInt()
             score += proximityBoost
             if (dist <= 2.5) {
@@ -224,36 +280,91 @@ object SmartDiscoveryEngine {
                 meal.prepMinutes
             }
 
-            results.add(
-                MealSearchResult(
-                    meal = meal,
-                    vendor = vendor,
-                    effectiveAvailability = effectiveAvail,
-                    isDailySpecial = isSpecial,
-                    distanceMiles = dist,
-                    estimatedMinutes = eta,
-                    geohash = encodeGeohash(vendor.latitude, vendor.longitude),
-                    matchScore = score.coerceIn(60, 99),
-                    matchReasons = reasons.distinct().take(3)
-                )
+            val candidate = MealSearchResult(
+                meal = meal,
+                vendor = vendor,
+                effectiveAvailability = effectiveAvail,
+                isDailySpecial = isSpecial,
+                distanceMiles = dist,
+                estimatedMinutes = eta,
+                geohash = encodeGeohash(vendor.latitude, vendor.longitude),
+                matchScore = score.coerceIn(60, 99),
+                matchReasons = reasons.distinct().take(3)
             )
+
+            val withinRadius = dist <= radiusMiles.toDouble()
+            if (searchAllBelize || crossDistrictMention || withinRadius) {
+                localResults.add(candidate)
+            } else {
+                nationwideFallback.add(candidate)
+            }
         }
 
-        val sorted = if (closestMatchMode) {
-            results.sortedWith(
+        fun sortResults(items: List<MealSearchResult>): List<MealSearchResult> = if (closestMatchMode) {
+            items.sortedWith(
                 compareBy<MealSearchResult> { it.distanceMiles }
                     .thenByDescending { it.matchScore }
             )
         } else {
-            results.sortedWith(
+            items.sortedWith(
                 compareByDescending<MealSearchResult> { it.matchScore }
                     .thenBy { it.distanceMiles }
             )
         }
 
-        if (zoneCache.size > 40) zoneCache.clear()
-        zoneCache[cacheKey] = sorted
-        return sorted
+        val sortedLocal = sortResults(localResults)
+        val sortedFallback = if (sortedLocal.isEmpty() && (cleanQuery.isNotBlank() || selectedTags.isNotEmpty())) {
+            sortResults(nationwideFallback)
+        } else {
+            emptyList()
+        }
+
+        return MealSearchOutcome(
+            localMatches = sortedLocal,
+            allBelizeFallbackMatches = sortedFallback,
+            filteredOutByDietaryOrSoldOut = hiddenByDietaryOrSoldOut
+        )
+    }
+
+    fun searchSuppliers(
+        query: String,
+        districtFilter: String? = null,
+        products: List<SupplierProductEntity>
+    ): List<SupplierSearchResult> {
+        val cleanQuery = normalizeQuery(query)
+        val tokens = expandQueryTokens(cleanQuery)
+        return products.mapNotNull { product ->
+            if (!districtFilter.isNullOrBlank() && product.district != districtFilter) {
+                return@mapNotNull null
+            }
+            val corpus = listOf(
+                product.productName,
+                product.supplierName,
+                product.category,
+                product.district,
+                product.unitLabel,
+                product.contactNote
+            ).joinToString(" ").lowercase()
+
+            if (cleanQuery.isBlank()) {
+                return@mapNotNull SupplierSearchResult(product = product, matchScore = 75)
+            }
+
+            if (cleanQuery in corpus) {
+                return@mapNotNull SupplierSearchResult(product = product, matchScore = 96)
+            }
+
+            val words = corpus.split(Regex("\\W+")).filter { it.length >= 3 }
+            var score = 0
+            for (tok in tokens) {
+                if (tok in corpus) {
+                    score += 24
+                } else if (words.any { it.startsWith(tok) || (tok.length >= 3 && levenshtein(tok, it) <= if (tok.length >= 6) 2 else 1) }) {
+                    score += 14
+                }
+            }
+            if (score <= 0) null else SupplierSearchResult(product = product, matchScore = (60 + score).coerceIn(60, 99))
+        }.sortedByDescending { it.matchScore }
     }
 
     fun searchServices(
@@ -262,7 +373,7 @@ object SmartDiscoveryEngine {
         userLng: Double,
         providers: List<ServiceProvider>
     ): List<ServiceSearchResult> {
-        val q = query.trim().lowercase()
+        val q = normalizeQuery(query)
         val tokens = expandQueryTokens(q)
         return providers.mapNotNull { provider ->
             val dist = distanceMiles(userLat, userLng, provider.latitude, provider.longitude)
@@ -285,7 +396,7 @@ object SmartDiscoveryEngine {
         if (cleanQuery.isBlank()) return emptyList()
         val stopWords = setOf("find", "me", "near", "in", "a", "an", "the", "with", "for", "i", "want", "something", "to", "eat", "who", "works")
         val rawTokens = cleanQuery.split(Regex("[\\s,]+"))
-            .filter { it.length > 1 && it !in stopWords }
+            .filter { it.length >= 2 && it !in stopWords }
         val expanded = rawTokens.toMutableSet()
         for ((phrase, targets) in synonymMap) {
             if (phrase in cleanQuery) {
@@ -301,30 +412,34 @@ object SmartDiscoveryEngine {
         meal: MealItem,
         vendor: Vendor
     ): Int {
-        val searchableParts = listOf(
-            meal.title.lowercase(),
-            meal.description.lowercase(),
-            vendor.name.lowercase(),
-            vendor.zoneName.lowercase(),
-            vendor.townOrCity.lowercase(),
-            vendor.district.lowercase()
-        ) + meal.localAliases.map { it.lowercase() } + meal.tags.map { it.label.lowercase() }
+        val searchableParts = buildList {
+            add(meal.title.lowercase())
+            add(meal.description.lowercase())
+            meal.graceKennedyProductTag?.let { add(it.lowercase()) }
+            add(vendor.name.lowercase())
+            add(vendor.tagline.lowercase())
+            add(vendor.zoneName.lowercase())
+            add(vendor.townOrCity.lowercase())
+            add(vendor.district.lowercase())
+            vendor.socialPromoHandle?.let { add(it.lowercase()) }
+            addAll(meal.localAliases.map { it.lowercase() })
+            addAll(meal.tags.map { it.label.lowercase() })
+        }
 
         val joined = searchableParts.joinToString(" ")
-        if (fullQuery in joined) return 42
+        if (fullQuery in joined) return 48
 
+        val words = joined.split(Regex("\\W+")).filter { it.length >= 3 }
         var score = 0
         for (tok in tokens) {
             if (tok in joined) {
-                score += 22
+                score += 24
             } else {
-                // Fuzzy Levenshtein match for typos like "garnache" or "hudoot" or "conk"
-                val words = joined.split(Regex("\\W+")).filter { it.length >= 4 }
-                val hasFuzzy = words.any { word ->
-                    val threshold = if (tok.length >= 6) 2 else 1
-                    levenshtein(tok, word) <= threshold
+                val hasPrefixOrFuzzy = words.any { word ->
+                    word.startsWith(tok) ||
+                        (tok.length >= 3 && levenshtein(tok, word) <= if (tok.length >= 6) 2 else 1)
                 }
-                if (hasFuzzy) score += 14
+                if (hasPrefixOrFuzzy) score += 15
             }
         }
         return score

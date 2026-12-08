@@ -8,6 +8,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -30,6 +32,9 @@ interface KainaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrder(order: OrderHistoryEntity)
 
+    @Query("UPDATE order_history SET status = :status WHERE id = :orderId")
+    suspend fun updateOrderStatus(orderId: Long, status: String)
+
     @Query("SELECT * FROM supplier_products ORDER BY CASE WHEN planTier = 'VERIFIED_PARTNER' THEN 0 WHEN planTier = 'FEATURED_BOOST' THEN 1 ELSE 2 END, createdAtMillis DESC")
     fun observeSupplierProducts(): Flow<List<SupplierProductEntity>>
 
@@ -44,6 +49,15 @@ interface KainaDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCustomDailyMeals(meals: List<CustomDailyMealEntity>)
+
+    @Query("SELECT mealId FROM favorite_meals ORDER BY savedAtMillis DESC")
+    fun observeFavoriteMealIds(): Flow<List<String>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFavoriteMeal(favorite: FavoriteMealEntity)
+
+    @Query("DELETE FROM favorite_meals WHERE mealId = :mealId")
+    suspend fun deleteFavoriteMeal(mealId: String)
 }
 
 @Database(
@@ -52,9 +66,10 @@ interface KainaDao {
         UserPreferencesEntity::class,
         OrderHistoryEntity::class,
         SupplierProductEntity::class,
-        CustomDailyMealEntity::class
+        CustomDailyMealEntity::class,
+        FavoriteMealEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class KainaDatabase : RoomDatabase() {
@@ -64,6 +79,14 @@ abstract class KainaDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: KainaDatabase? = null
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE order_history ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE order_history ADD COLUMN status TEXT NOT NULL DEFAULT 'PREPARING'")
+                db.execSQL("CREATE TABLE IF NOT EXISTS favorite_meals (mealId TEXT NOT NULL PRIMARY KEY, savedAtMillis INTEGER NOT NULL)")
+            }
+        }
+
         fun getInstance(context: Context): KainaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -71,7 +94,8 @@ abstract class KainaDatabase : RoomDatabase() {
                     KainaDatabase::class.java,
                     "kainabites_local.db"
                 )
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .addMigrations(MIGRATION_2_3)
+                    .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }
             }

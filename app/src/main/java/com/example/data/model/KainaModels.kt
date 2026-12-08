@@ -43,6 +43,7 @@ enum class MealTag(val label: String, val category: MealTagCategory) {
     LUNCH("Lunch", MealTagCategory.MEAL_TYPE),
     DINNER("Dinner", MealTagCategory.MEAL_TYPE),
     SNACK("Snack", MealTagCategory.MEAL_TYPE),
+    DRINKS("Drinks", MealTagCategory.MEAL_TYPE),
     DESSERT("Dessert", MealTagCategory.MEAL_TYPE),
 
     // Special Features

@@ -240,7 +240,11 @@ fun KainaBitesApp() {
                             AppTab.DISCOVER -> DiscoverScreen(
                                 uiState = uiState,
                                 onQueryChange = viewModel::updateSearchQuery,
+                                onSubmitSearch = viewModel::submitSearch,
                                 onToggleTag = viewModel::toggleTag,
+                                onToggleSearchAllBelize = viewModel::toggleSearchAllBelize,
+                                onToggleFavoritesOnly = viewModel::toggleFavoritesOnly,
+                                onToggleFavoriteMeal = viewModel::toggleFavoriteMeal,
                                 onClearFilters = viewModel::clearFilters,
                                 onToggleClosestMatch = viewModel::toggleClosestMatch,
                                 onSetFulfillment = viewModel::setFulfillmentMode,
@@ -253,6 +257,7 @@ fun KainaBitesApp() {
                                 onOpenMenuUpload = viewModel::openMenuUploadLanding,
                                 onAskAiDirectly = { viewModel.askAiWhatToEat() },
                                 onOrderMeal = viewModel::openOrderSheet,
+                                onRequestSupplierQuote = viewModel::requestSupplierQuote,
                                 onBookService = { service ->
                                     scope.launch {
                                         snackbarHostState.showSnackbar(
@@ -287,6 +292,8 @@ fun KainaBitesApp() {
                                 onImportDailyMenuUrl = viewModel::importDailyMenuFromWebUrl,
                                 onSubmitFreeSupplierProduct = viewModel::submitFreeSupplierProduct,
                                 onUpgradeSupplierPlan = viewModel::upgradeSupplierPlan,
+                                onRequestSupplierQuote = viewModel::requestSupplierQuote,
+                                onAdvanceOrderStatus = viewModel::advanceOrderStatus,
                                 onSelectWhatsAppLang = viewModel::setWhatsAppLanguage
                             )
                         }
@@ -300,7 +307,9 @@ fun KainaBitesApp() {
         OrderCheckoutSheet(
             mealResult = mealResult,
             fulfillmentMode = uiState.fulfillmentMode,
-            onConfirmOrder = { method -> viewModel.submitOrder(mealResult, method) },
+            isFavorite = mealResult.meal.id in uiState.favoriteMealIds,
+            onToggleFavorite = { viewModel.toggleFavoriteMeal(mealResult.meal.id) },
+            onConfirmOrder = { method, qty -> viewModel.submitOrder(mealResult, method, qty) },
             onDismiss = { viewModel.openOrderSheet(null) }
         )
     }

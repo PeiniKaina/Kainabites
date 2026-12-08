@@ -731,6 +731,103 @@ object SeedCatalog {
             isGraceKennedySponsored = false,
             imageRes = R.drawable.img_dish_conch_fritters_1796681656505,
             popularityScore = 89
+        ),
+        MealItem(
+            id = "m_sorrel_cooler",
+            vendorId = "v_neries",
+            title = "Belizean Sorrel & Ginger Cooler",
+            description = "Chilled ruby hibiscus blossom drink steeped with fresh crushed Belizean ginger, clove, and raw cane sugar.",
+            priceBzd = 6.5,
+            prepMinutes = 5,
+            tags = listOf(
+                MealTag.BELIZEAN_LOCAL, MealTag.CREOLE, MealTag.DRINKS,
+                MealTag.VEGAN, MealTag.VEGETARIAN, MealTag.GLUTEN_FREE,
+                MealTag.SWEET, MealTag.BUDGET, MealTag.QUICK_PREP
+            ),
+            localAliases = listOf("sorrel", "drink", "drinks", "hibiscus", "ginger", "cooler", "juice", "beverage", "bebida"),
+            defaultAvailability = AvailabilityStatus.AVAILABLE_TODAY,
+            defaultDailySpecial = false,
+            isGraceKennedySponsored = false,
+            imageRes = R.drawable.img_grace_kennedy_banner_1796681656310,
+            popularityScore = 92
+        ),
+        MealItem(
+            id = "m_seaweed_shake",
+            vendorId = "v_garifuna_hearth",
+            title = "Caribbean Seaweed & Nutmeg Milkshake",
+            description = "Creamy Belizean coastal seaweed blended with Grace condensed milk, cinnamon, vanilla, and grated nutmeg.",
+            priceBzd = 9.0,
+            prepMinutes = 6,
+            tags = listOf(
+                MealTag.BELIZEAN_LOCAL, MealTag.GARIFUNA, MealTag.DRINKS,
+                MealTag.VEGETARIAN, MealTag.GLUTEN_FREE, MealTag.SWEET,
+                MealTag.BUDGET, MealTag.QUICK_PREP
+            ),
+            localAliases = listOf("seaweed", "seaweed shake", "drink", "drinks", "milkshake", "beverage", "garifuna", "healthy"),
+            defaultAvailability = AvailabilityStatus.AVAILABLE_TODAY,
+            defaultDailySpecial = false,
+            isGraceKennedySponsored = true,
+            graceKennedyProductTag = "Blended with Grace Sweetened Milk",
+            imageRes = R.drawable.img_grace_kennedy_banner_1796681656310,
+            popularityScore = 93
+        ),
+        MealItem(
+            id = "m_johnny_cakes",
+            vendorId = "v_neries",
+            title = "Warm Johnny Cakes & Creole Stew Beans",
+            description = "Fluffy baked coconut-butter Belizean johnny cakes split warm with slow-cooked red kidney beans and Dutch cheese.",
+            priceBzd = 10.5,
+            prepMinutes = 9,
+            tags = listOf(
+                MealTag.BELIZEAN_LOCAL, MealTag.CREOLE, MealTag.VEGETARIAN,
+                MealTag.BREAKFAST, MealTag.SNACK, MealTag.SAVORY,
+                MealTag.BUDGET, MealTag.QUICK_PREP
+            ),
+            localAliases = listOf("johnny cakes", "johnny cake", "journey cakes", "creole bread", "beans", "breakfast", "snack"),
+            defaultAvailability = AvailabilityStatus.AVAILABLE_TODAY,
+            defaultDailySpecial = false,
+            isGraceKennedySponsored = true,
+            graceKennedyProductTag = "Served with Grace Red Kidney Beans",
+            imageRes = R.drawable.img_hero_belize_feast_1796681655421,
+            popularityScore = 94
+        ),
+        MealItem(
+            id = "m_toledo_cacao_latte",
+            vendorId = "v_pg_toledo_spice",
+            title = "Toledo Stone-Ground Cacao & Cashew Brittle",
+            description = "Rich hot or iced Toledo Maya stone-ground cacao drink paired with roasted Belizean cashew brittle.",
+            priceBzd = 12.0,
+            prepMinutes = 8,
+            tags = listOf(
+                MealTag.BELIZEAN_LOCAL, MealTag.MAYA, MealTag.DRINKS,
+                MealTag.DESSERT, MealTag.SNACK, MealTag.VEGAN,
+                MealTag.GLUTEN_FREE, MealTag.SWEET, MealTag.BUDGET
+            ),
+            localAliases = listOf("cacao", "chocolate", "cocoa", "cashew", "drink", "drinks", "punta gorda", "pg", "toledo"),
+            defaultAvailability = AvailabilityStatus.AVAILABLE_TODAY,
+            defaultDailySpecial = true,
+            isGraceKennedySponsored = false,
+            imageRes = R.drawable.img_grace_kennedy_banner_1796681656310,
+            popularityScore = 94
+        ),
+        MealItem(
+            id = "m_stann_creek_coconut_water",
+            vendorId = "v_dangriga_gulisi",
+            title = "Chilled Coastal Green Coconut Water",
+            description = "Ice-cold freshly cracked Stann Creek green coconut water packed with natural electrolytes.",
+            priceBzd = 5.5,
+            prepMinutes = 4,
+            tags = listOf(
+                MealTag.BELIZEAN_LOCAL, MealTag.GARIFUNA, MealTag.DRINKS,
+                MealTag.VEGAN, MealTag.GLUTEN_FREE, MealTag.HEALTHY,
+                MealTag.BUDGET, MealTag.QUICK_PREP
+            ),
+            localAliases = listOf("coconut water", "coconut", "drink", "drinks", "juice", "healthy", "dangriga", "stann creek"),
+            defaultAvailability = AvailabilityStatus.AVAILABLE_TODAY,
+            defaultDailySpecial = false,
+            isGraceKennedySponsored = false,
+            imageRes = R.drawable.img_grace_kennedy_banner_1796681656310,
+            popularityScore = 90
         )
     )
 

@@ -25,22 +25,24 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -62,12 +64,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.SupplierProductEntity
 import com.example.data.model.DiscoveryDomain
 import com.example.data.model.FulfillmentMode
 import com.example.data.model.MealSearchResult
@@ -79,6 +85,7 @@ import com.example.ui.components.BrandedMealRecommendations
 import com.example.ui.components.LocationSelectorSheet
 import com.example.ui.components.MealResultCard
 import com.example.ui.components.ServiceProviderCard
+import com.example.ui.components.SupplierSearchResultCard
 import com.example.ui.components.TagFilterModalSheet
 import com.example.ui.components.VoiceSearchModalSheet
 import com.example.ui.theme.GarifunaFlagBlack
@@ -90,7 +97,11 @@ import com.example.ui.theme.TabularPriceStyle
 fun DiscoverScreen(
     uiState: KainaUiState,
     onQueryChange: (String) -> Unit,
+    onSubmitSearch: (String) -> Unit,
     onToggleTag: (MealTag) -> Unit,
+    onToggleSearchAllBelize: () -> Unit,
+    onToggleFavoritesOnly: () -> Unit,
+    onToggleFavoriteMeal: (String) -> Unit,
     onClearFilters: () -> Unit,
     onToggleClosestMatch: () -> Unit,
     onSetFulfillment: (FulfillmentMode) -> Unit,
@@ -103,6 +114,7 @@ fun DiscoverScreen(
     onOpenMenuUpload: () -> Unit,
     onAskAiDirectly: () -> Unit,
     onOrderMeal: (MealSearchResult) -> Unit,
+    onRequestSupplierQuote: (SupplierProductEntity) -> Unit,
     onBookService: (ServiceSearchResult) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -110,10 +122,14 @@ fun DiscoverScreen(
     var showLocationSheet by remember { mutableStateOf(false) }
     var showVoiceSheet by remember { mutableStateOf(false) }
 
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
     val quickCravingTags = remember {
         listOf(
             MealTag.BELIZEAN_LOCAL,
             MealTag.SEAFOOD,
+            MealTag.DRINKS,
             MealTag.SPICY,
             MealTag.VEGAN,
             MealTag.BUDGET,
@@ -123,11 +139,15 @@ fun DiscoverScreen(
 
     val isDefaultBrowse = uiState.searchQuery.isBlank() &&
         uiState.selectedTags.isEmpty() &&
+        !uiState.favoritesOnly &&
+        !uiState.searchAllBelize &&
         uiState.domain == DiscoveryDomain.FOOD
 
     val hasActiveFilters = uiState.selectedTags.isNotEmpty() ||
         uiState.searchQuery.isNotBlank() ||
-        uiState.closestMatchMode
+        uiState.closestMatchMode ||
+        uiState.searchAllBelize ||
+        uiState.favoritesOnly
 
     LazyColumn(
         modifier = modifier
@@ -292,7 +312,7 @@ fun DiscoverScreen(
             }
         }
 
-        // 2. Elevated Pill Search Bar + Inline Autocomplete
+        // 2. Elevated Pill Search Bar + Keyboard Search Action + Inline Autocomplete
         item {
             Column(
                 modifier = Modifier
@@ -320,16 +340,30 @@ fun DiscoverScreen(
                             )
                         },
                         leadingIcon = {
-                            Icon(
-                                Icons.Filled.Search,
-                                contentDescription = "Search dishes",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            IconButton(
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    onSubmitSearch(uiState.searchQuery)
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Filled.Search,
+                                    contentDescription = "Run search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         },
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (uiState.searchQuery.isNotBlank()) {
-                                    IconButton(onClick = { onQueryChange("") }) {
+                                    IconButton(
+                                        onClick = {
+                                            onQueryChange("")
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                        }
+                                    ) {
                                         Icon(Icons.Filled.Clear, contentDescription = "Clear search")
                                     }
                                 }
@@ -346,6 +380,14 @@ fun DiscoverScreen(
                             }
                         },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                onSubmitSearch(uiState.searchQuery)
+                            }
+                        ),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
                             unfocusedContainerColor = Color.Transparent,
@@ -374,7 +416,11 @@ fun DiscoverScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = 48.dp)
-                                        .clickable { onQueryChange(suggestion) }
+                                        .clickable {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            onSubmitSearch(suggestion)
+                                        }
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -417,6 +463,42 @@ fun DiscoverScreen(
                             )
                         }
                     )
+                }
+
+                item {
+                    FilterChip(
+                        selected = uiState.searchAllBelize,
+                        onClick = onToggleSearchAllBelize,
+                        modifier = Modifier.testTag("all_belize_chip"),
+                        shape = RoundedCornerShape(999.dp),
+                        leadingIcon = {
+                            Icon(Icons.Filled.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = { Text("All Belize") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+
+                if (uiState.favoriteMealIds.isNotEmpty() || uiState.favoritesOnly) {
+                    item {
+                        FilterChip(
+                            selected = uiState.favoritesOnly,
+                            onClick = onToggleFavoritesOnly,
+                            modifier = Modifier.testTag("favorites_filter_chip"),
+                            shape = RoundedCornerShape(999.dp),
+                            leadingIcon = {
+                                Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(15.dp))
+                            },
+                            label = { Text("Saved (${uiState.favoriteMealIds.size})") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
                 }
 
                 items(quickCravingTags, key = { it.name }) { tag ->
@@ -603,7 +685,8 @@ fun DiscoverScreen(
             ) {
                 Text(
                     text = if (uiState.domain == DiscoveryDomain.FOOD) {
-                        "Nearby Dishes (${uiState.mealResults.size})"
+                        val scopeLabel = if (uiState.searchAllBelize) "All Belize" else "Nearby Dishes"
+                        "$scopeLabel (${uiState.mealResults.size})"
                     } else {
                         "Local Services (${uiState.serviceResults.size})"
                     },
@@ -649,52 +732,105 @@ fun DiscoverScreen(
             Spacer(Modifier.height(6.dp))
         }
 
-        // 7. Food / Services List
+        // 7. Food / Services / Fallback / Supplier Results
         if (uiState.domain == DiscoveryDomain.FOOD) {
             if (uiState.mealResults.isEmpty()) {
-                item {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        shadowElevation = 1.dp,
-                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Column(
+                if (uiState.fallbackBelizeResults.isNotEmpty()) {
+                    item {
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Restaurant,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Text("No matching dishes nearby", style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Try widening your search radius (${uiState.radiusMiles} mi) or clearing your filters.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(14.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(
-                                    onClick = { showLocationSheet = true },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) {
-                                    Text("Change Area")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "No exact match within ${uiState.radiusMiles} mi — showing closest across Belize",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = onToggleSearchAllBelize) {
+                                    Text("Keep All")
                                 }
-                                Button(
-                                    onClick = onClearFilters,
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) {
-                                    Text("Reset Filters")
+                            }
+                        }
+                    }
+                    items(uiState.fallbackBelizeResults, key = { "fb_${it.meal.id}" }) { item ->
+                        MealResultCard(
+                            result = item,
+                            fulfillmentMode = uiState.fulfillmentMode,
+                            onOrderClick = onOrderMeal,
+                            isFavorite = item.meal.id in uiState.favoriteMealIds,
+                            onToggleFavorite = { onToggleFavoriteMeal(item.meal.id) },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
+                } else {
+                    item {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 1.dp,
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Restaurant,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text("No matching dishes found", style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = if (uiState.hiddenByDietaryOrSoldOutCount > 0) {
+                                        "${uiState.hiddenByDietaryOrSoldOutCount} matching dish(es) were hidden by your Dietary preferences, fulfillment mode, or Sold Out stock."
+                                    } else {
+                                        "Try searching all of Belize, changing your town, or clearing active filters."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (!uiState.searchAllBelize) {
+                                        OutlinedButton(
+                                            onClick = onToggleSearchAllBelize,
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                                        ) {
+                                            Text("All Belize")
+                                        }
+                                    } else {
+                                        OutlinedButton(
+                                            onClick = { showLocationSheet = true },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                                        ) {
+                                            Text("Change Area")
+                                        }
+                                    }
+                                    Button(
+                                        onClick = onClearFilters,
+                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                                    ) {
+                                        Text("Reset Filters")
+                                    }
                                 }
                             }
                         }
@@ -706,7 +842,38 @@ fun DiscoverScreen(
                         result = item,
                         fulfillmentMode = uiState.fulfillmentMode,
                         onOrderClick = onOrderMeal,
+                        isFavorite = item.meal.id in uiState.favoriteMealIds,
+                        onToggleFavorite = { onToggleFavoriteMeal(item.meal.id) },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            // Unified Supplier & Farm Results when user types a search query matching pantry/farm goods
+            if (uiState.searchQuery.isNotBlank() && uiState.supplierSearchResults.isNotEmpty()) {
+                item {
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Belize Farms & Suppliers (${uiState.supplierSearchResults.size})",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        TextButton(onClick = onOpenSupplierHub) {
+                            Text("Open Hub")
+                        }
+                    }
+                }
+                items(uiState.supplierSearchResults.take(4), key = { "sup_${it.product.id}" }) { supResult ->
+                    SupplierSearchResultCard(
+                        result = supResult,
+                        onRequestQuote = { onRequestSupplierQuote(supResult.product) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -809,7 +976,11 @@ fun DiscoverScreen(
 
     if (showVoiceSheet) {
         VoiceSearchModalSheet(
-            onVoiceQuerySelected = onQueryChange,
+            onVoiceQuerySelected = { query ->
+                onSubmitSearch(query)
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            },
             onDismiss = { showVoiceSheet = false }
         )
     }

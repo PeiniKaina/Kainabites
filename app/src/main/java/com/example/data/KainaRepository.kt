@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.data.local.CustomDailyMealEntity
+import com.example.data.local.FavoriteMealEntity
 import com.example.data.local.KainaDao
 import com.example.data.local.MealAvailabilityEntity
 import com.example.data.local.OrderHistoryEntity
@@ -41,6 +42,9 @@ class KainaRepository(private val dao: KainaDao) {
     fun observeCustomDailyMeals(): Flow<List<CustomDailyMealEntity>> =
         dao.observeCustomDailyMeals()
 
+    fun observeFavoriteMealIds(): Flow<Set<String>> =
+        dao.observeFavoriteMealIds().map { it.toSet() }
+
     suspend fun ensureSeeded() {
         val currentPrefs = dao.observePreferences().firstOrNull()
         if (currentPrefs == null) {
@@ -56,7 +60,9 @@ class KainaRepository(private val dao: KainaDao) {
                     priceBzd = 15.0,
                     fulfillmentMode = FulfillmentMode.DELIVERY.label,
                     paymentMethod = BelizeBankMethod.ATLANTIC_BANK.displayName,
-                    orderedAtMillis = System.currentTimeMillis() - 86_400_000L
+                    orderedAtMillis = System.currentTimeMillis() - 86_400_000L,
+                    quantity = 1,
+                    status = "DELIVERED"
                 )
             )
         }
@@ -125,21 +131,42 @@ class KainaRepository(private val dao: KainaDao) {
         mealId: String,
         mealTitle: String,
         vendorName: String,
-        priceBzd: Double,
+        unitPriceBzd: Double,
+        quantity: Int,
         fulfillmentMode: FulfillmentMode,
         paymentMethod: BelizeBankMethod
     ) {
+        val safeQty = quantity.coerceIn(1, 20)
         dao.insertOrder(
             OrderHistoryEntity(
                 mealId = mealId,
                 mealTitle = mealTitle,
                 vendorName = vendorName,
-                priceBzd = priceBzd,
+                priceBzd = unitPriceBzd * safeQty,
                 fulfillmentMode = fulfillmentMode.label,
                 paymentMethod = paymentMethod.displayName,
-                orderedAtMillis = System.currentTimeMillis()
+                orderedAtMillis = System.currentTimeMillis(),
+                quantity = safeQty,
+                status = "PREPARING"
             )
         )
+    }
+
+    suspend fun advanceOrderStatus(orderId: Long, currentStatus: String) {
+        val next = when (currentStatus) {
+            "PREPARING" -> "READY_FOR_PICKUP_OR_EN_ROUTE"
+            "READY_FOR_PICKUP_OR_EN_ROUTE" -> "DELIVERED"
+            else -> "PREPARING"
+        }
+        dao.updateOrderStatus(orderId, next)
+    }
+
+    suspend fun toggleFavorite(mealId: String, currentlyFavorite: Boolean) {
+        if (currentlyFavorite) {
+            dao.deleteFavoriteMeal(mealId)
+        } else {
+            dao.upsertFavoriteMeal(FavoriteMealEntity(mealId = mealId, savedAtMillis = System.currentTimeMillis()))
+        }
     }
 
     suspend fun addSupplierProduct(

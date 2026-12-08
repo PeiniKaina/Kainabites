@@ -69,6 +69,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.SeedCatalog
+import com.example.data.local.OrderHistoryEntity
+import com.example.data.local.SupplierProductEntity
 import com.example.data.model.AvailabilityStatus
 import com.example.data.model.BelizeBankMethod
 import com.example.data.model.SupplierCategory
@@ -104,6 +106,8 @@ fun PlatformHubScreen(
         contactNote: String
     ) -> Unit,
     onUpgradeSupplierPlan: (productId: Long, tier: SupplierPlanTier) -> Unit,
+    onRequestSupplierQuote: (SupplierProductEntity) -> Unit,
+    onAdvanceOrderStatus: (OrderHistoryEntity) -> Unit,
     onSelectWhatsAppLang: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -808,13 +812,13 @@ fun PlatformHubScreen(
                                     )
                                 }
 
-                                if (tier == SupplierPlanTier.FREE_STARTER) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
+                                Spacer(Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (tier == SupplierPlanTier.FREE_STARTER) {
                                         Row(
                                             modifier = Modifier.weight(1f),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -832,11 +836,29 @@ fun PlatformHubScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        TextButton(
-                                            onClick = { onUpgradeSupplierPlan(prod.id, SupplierPlanTier.FEATURED_BOOST) },
-                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                                    } else {
+                                        Text(
+                                            text = "Priority ${prod.district.removeSuffix(" District")} placement",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ReefSuccess,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        if (tier == SupplierPlanTier.FREE_STARTER) {
+                                            TextButton(
+                                                onClick = { onUpgradeSupplierPlan(prod.id, SupplierPlanTier.FEATURED_BOOST) },
+                                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                                            ) {
+                                                Text("Boost", style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onRequestSupplierQuote(prod) },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                            shape = RoundedCornerShape(10.dp)
                                         ) {
-                                            Text("Boost", style = MaterialTheme.typography.labelMedium)
+                                            Text("Quote", style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
                                 }
@@ -1016,37 +1038,69 @@ fun PlatformHubScreen(
                         }
                     } else {
                         items(uiState.orderHistory, key = { it.id }) { order ->
+                            val (statusLabel, statusColor) = when (order.status) {
+                                "DELIVERED" -> "Delivered" to ReefSuccess
+                                "READY_FOR_PICKUP_OR_EN_ROUTE" -> "Ready / En Route" to MaterialTheme.colorScheme.primary
+                                else -> "Preparing" to ReefWarning
+                            }
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                                 shadowElevation = 1.dp,
                                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(order.mealTitle, style = MaterialTheme.typography.titleSmall)
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (order.quantity > 1) "${order.quantity}x ${order.mealTitle}" else order.mealTitle,
+                                                style = MaterialTheme.typography.titleSmall
+                                            )
+                                            Text(
+                                                text = "${order.vendorName} • ${order.fulfillmentMode}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = order.paymentMethod,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
                                         Text(
-                                            text = "${order.vendorName} • ${order.fulfillmentMode}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = order.paymentMethod,
-                                            style = MaterialTheme.typography.labelSmall,
+                                            text = "BZ$${"%.2f".format(order.priceBzd)}",
+                                            style = TabularPriceStyle,
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
-                                    Text(
-                                        text = "BZ$${"%.2f".format(order.priceBzd)}",
-                                        style = TabularPriceStyle,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            color = statusColor.copy(alpha = 0.14f),
+                                            shape = RoundedCornerShape(999.dp)
+                                        ) {
+                                            Text(
+                                                text = statusLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = statusColor,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = { onAdvanceOrderStatus(order) },
+                                            modifier = Modifier.defaultMinSize(minHeight = 40.dp)
+                                        ) {
+                                            Text("Update Status", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
                                 }
                             }
                         }
