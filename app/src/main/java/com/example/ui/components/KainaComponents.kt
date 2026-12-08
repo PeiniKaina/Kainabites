@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Verified
@@ -74,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -952,6 +954,7 @@ fun OrderCheckoutSheet(
     onConfirmOrder: (BelizeBankMethod, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var selectedBank by remember { mutableStateOf(BelizeBankMethod.BELIZE_BANK) }
     var quantity by remember(mealResult.meal.id) { mutableStateOf(1) }
     val totalBzd = mealResult.meal.priceBzd * quantity
@@ -971,6 +974,30 @@ fun OrderCheckoutSheet(
             ) {
                 Text("Dish Details & Order", style = MaterialTheme.typography.headlineSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = {
+                            val shareText = buildString {
+                                append("What's cooking today? Check KainaBites!\n")
+                                append("${mealResult.meal.title} — BZ$${"%.2f".format(mealResult.meal.priceBzd)}\n")
+                                append("From ${mealResult.vendor.name} (${mealResult.vendor.townOrCity})\n")
+                                append("Your next good meal is closer than you think.")
+                            }
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, shareText)
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(sendIntent, "Share dish"))
+                            }
+                        },
+                        modifier = Modifier.testTag("share_dish_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = "Share dish",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (onToggleFavorite != null) {
                         IconButton(onClick = onToggleFavorite) {
                             Icon(

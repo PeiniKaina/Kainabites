@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
@@ -405,6 +406,39 @@ fun PlatformHubScreen(
                                             label = { Text(label, style = MaterialTheme.typography.labelSmall) }
                                         )
                                     }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        val activeMeals = uiState.allMealsWithVendor
+                                            .filter { it.vendor.id == selectedVendorId && it.effectiveAvailability != AvailabilityStatus.SOLD_OUT }
+                                        val vendor = SeedCatalog.vendors.find { it.id == selectedVendorId }
+                                        val promoText = buildString {
+                                            append("What's cooking today at ${vendor?.name ?: "our kitchen"}? Check KainaBites!\n")
+                                            append("Location: ${vendor?.townOrCity ?: "Belize"}\n\n")
+                                            activeMeals.take(6).forEach { dish ->
+                                                val specialTag = if (dish.isDailySpecial) " [TODAY'S SPECIAL]" else ""
+                                                append("• ${dish.meal.title} — BZ$${"%.2f".format(dish.meal.priceBzd)}$specialTag\n")
+                                            }
+                                            append("\nFind us on KainaBites.")
+                                        }
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, promoText)
+                                        }
+                                        runCatching {
+                                            context.startActivity(Intent.createChooser(intent, "Share Today's Menu"))
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("share_vendor_menu_btn"),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Share Today's Menu Card", style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }

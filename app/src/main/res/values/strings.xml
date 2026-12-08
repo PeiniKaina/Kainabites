@@ -1,11 +1,11 @@
 <resources>
     <string name="app_name">KainaBites</string>
-    <string name="brand_tagline">All Your Cravings, One Place.</string>
+    <string name="brand_tagline">What\'s cooking today?</string>
     <string name="nav_discover">Discover</string>
     <string name="nav_map">Map</string>
     <string name="nav_ask_ai">Ask AI</string>
     <string name="nav_platform">Hub</string>
-    <string name="hero_tagline">Fresh local food across Belize</string>
+    <string name="hero_tagline">Your next good meal is closer than you think.</string>
     <string name="search_hint">Search dishes, towns, or cravings…</string>
     <string name="closest_match">Closest</string>
     <string name="explore_platform">Kitchens &amp; Suppliers</string>

@@ -128,12 +128,14 @@ fun DiscoverScreen(
     val quickCravingTags = remember {
         listOf(
             MealTag.BELIZEAN_LOCAL,
+            MealTag.BREAKFAST,
+            MealTag.LUNCH,
+            MealTag.DINNER,
             MealTag.SEAFOOD,
             MealTag.DRINKS,
             MealTag.SPICY,
             MealTag.VEGAN,
-            MealTag.BUDGET,
-            MealTag.BREAKFAST
+            MealTag.BUDGET
         )
     }
 
@@ -564,12 +566,12 @@ fun DiscoverScreen(
                             }
                             Column {
                                 Text(
-                                    text = "Not sure what to eat?",
+                                    text = "What are we eating today?",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Get tailored local meal ideas",
+                                    text = "Your next good meal is closer than you think",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
