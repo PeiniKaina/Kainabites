@@ -3,8 +3,10 @@ package com.example.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,16 +33,17 @@ import androidx.compose.material.icons.filled.AddBusiness
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -47,9 +52,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -61,7 +63,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -74,11 +75,11 @@ import com.example.data.model.SupplierCategory
 import com.example.data.model.SupplierPlanTier
 import com.example.ui.KainaUiState
 import com.example.ui.PlatformSection
-import com.example.ui.theme.GarifunaFlagBlack
 import com.example.ui.theme.GarifunaFlagYellow
 import com.example.ui.theme.ReefError
 import com.example.ui.theme.ReefSuccess
 import com.example.ui.theme.ReefWarning
+import com.example.ui.theme.TabularPriceStyle
 import com.example.ui.theme.WhatsAppGreen
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -130,33 +131,64 @@ fun PlatformHubScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 1.dp
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            tonalElevation = 0.dp
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Text("KainaBites Platform Hub", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    text = "Text Menu Upload • Free Supplier Marketplace & Revenue • Belize Banking",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(10.dp))
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    PlatformSection.entries.forEachIndexed { idx, section ->
-                        SegmentedButton(
-                            selected = activeSection == section,
-                            onClick = { onSelectSection(section) },
-                            shape = SegmentedButtonDefaults.itemShape(idx, PlatformSection.entries.size),
-                            modifier = Modifier.testTag("platform_tab_${section.name.lowercase()}")
-                        ) {
-                            Text(section.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 10.dp)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Text("Kitchens & Partners Hub", style = MaterialTheme.typography.headlineMedium)
+                        Text(
+                            text = "Manage daily menus, free supplier listings, and Belize payments",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+
+                    // Scrollable Pill Tab Bar (prevents label crowding on 360dp screens)
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(PlatformSection.entries) { section ->
+                            val selected = activeSection == section
+                            val icon = when (section) {
+                                PlatformSection.VENDOR_CMS -> Icons.Filled.RestaurantMenu
+                                PlatformSection.SUPPLIER_HUB -> Icons.Filled.Storefront
+                                PlatformSection.WHATSAPP_BANK -> Icons.Filled.AccountBalance
+                                PlatformSection.SCHEMA_HISTORY -> Icons.Filled.History
+                            }
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectSection(section) },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 44.dp)
+                                    .testTag("platform_tab_${section.name.lowercase()}"),
+                                shape = RoundedCornerShape(999.dp),
+                                leadingIcon = {
+                                    Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = {
+                                    Text(
+                                        text = if (section == PlatformSection.SCHEMA_HISTORY) "Orders" else section.label,
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            )
                         }
                     }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
 
@@ -167,140 +199,173 @@ fun PlatformHubScreen(
                     mutableStateOf("Toledo Coconut Snapper Stew - BZ$22 [SPECIAL]\nHot Fry Jacks & Beans - BZ$11\nCassava Cake Slice - BZ$8")
                 }
                 var menuUrlInput by remember { mutableStateOf("") }
+                var showUploadForm by remember { mutableStateOf(true) }
+                var showWebImport by remember { mutableStateOf(false) }
 
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Easy Text / SMS / Internet Menu Upload Card
                     item {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary)
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 1.5.dp,
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Surface(
-                                        color = GarifunaFlagYellow,
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.CloudUpload,
-                                            contentDescription = null,
-                                            tint = GarifunaFlagBlack,
-                                            modifier = Modifier.padding(8.dp)
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = "Easy Daily Menu Upload (Text or Web Link)",
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                        Text(
-                                            text = "Paste WhatsApp/SMS text or fetch a web menu link — publishes live to Discover & Map.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-
-                                Spacer(Modifier.height(10.dp))
-                                Text("Select Restaurant / Kitchen", style = MaterialTheme.typography.labelLarge)
-                                Spacer(Modifier.height(6.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    SeedCatalog.vendors.take(6).forEach { vendor ->
-                                        FilterChip(
-                                            selected = selectedVendorId == vendor.id,
-                                            onClick = { selectedVendorId = vendor.id },
-                                            label = {
-                                                Text(
-                                                    text = "${vendor.name.substringBefore(" ")} (${vendor.townOrCity.substringBefore(" ")})",
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
-                                            }
-                                        )
-                                    }
-                                }
-
-                                Spacer(Modifier.height(10.dp))
-                                OutlinedTextField(
-                                    value = menuTextInput,
-                                    onValueChange = { menuTextInput = it },
-                                    label = { Text("Paste Today's Menu Text (one dish per line)") },
-                                    placeholder = { Text("Dish Name - BZ$15 [SPECIAL]") },
-                                    minLines = 3,
-                                    maxLines = 5,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .testTag("text_menu_upload_input")
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clickable { showUploadForm = !showUploadForm }
+                                        .padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Button(
-                                        onClick = { onPublishDailyMenuText(selectedVendorId, menuTextInput) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("publish_text_menu_btn"),
-                                        shape = RoundedCornerShape(12.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("Publish Text Menu")
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.CloudUpload,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.padding(8.dp)
+                                            )
+                                        }
+                                        Column {
+                                            Text("Daily Menu Upload", style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                text = "Paste text or import from a web link",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
-                                    OutlinedButton(
-                                        onClick = {
-                                            menuTextInput = "PG Lobster Hudut - BZ$26 [SPECIAL]\nStew Chicken Rice & Beans - BZ$15\nSpicy Conch Fritters - BZ$18"
-                                        },
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Text("Sample")
-                                    }
+                                    Icon(
+                                        imageVector = if (showUploadForm) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                        contentDescription = "Toggle menu upload"
+                                    )
                                 }
 
-                                Spacer(Modifier.height(12.dp))
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                Spacer(Modifier.height(12.dp))
+                                AnimatedVisibility(visible = showUploadForm) {
+                                    Column(
+                                        modifier = Modifier
+                                            .padding(horizontal = 16.dp)
+                                            .padding(bottom = 16.dp)
+                                    ) {
+                                        Text("Select Kitchen", style = MaterialTheme.typography.labelLarge)
+                                        Spacer(Modifier.height(6.dp))
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(SeedCatalog.vendors.take(6), key = { it.id }) { vendor ->
+                                                FilterChip(
+                                                    selected = selectedVendorId == vendor.id,
+                                                    onClick = { selectedVendorId = vendor.id },
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    label = {
+                                                        Text(
+                                                            text = "${vendor.name.substringBefore(" ")} (${vendor.townOrCity.substringBefore(" ")})",
+                                                            style = MaterialTheme.typography.labelSmall
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                        }
 
-                                OutlinedTextField(
-                                    value = menuUrlInput,
-                                    onValueChange = { menuUrlInput = it },
-                                    label = { Text("Or Import via Internet Menu Link (URL)") },
-                                    placeholder = { Text("https://example.com/daily-menu.txt") },
-                                    leadingIcon = { Icon(Icons.Filled.Link, contentDescription = null) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedButton(
-                                    onClick = { onImportDailyMenuUrl(selectedVendorId, menuUrlInput) },
-                                    enabled = !uiState.isImportingMenuUrl && menuUrlInput.isNotBlank(),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    if (uiState.isImportingMenuUrl) {
-                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.height(10.dp))
+                                        OutlinedTextField(
+                                            value = menuTextInput,
+                                            onValueChange = { menuTextInput = it },
+                                            label = { Text("Today's Dishes (one per line)") },
+                                            placeholder = { Text("Dish Name - BZ$15 [SPECIAL]") },
+                                            minLines = 3,
+                                            maxLines = 5,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("text_menu_upload_input")
+                                        )
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Button(
+                                                onClick = { onPublishDailyMenuText(selectedVendorId, menuTextInput) },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .defaultMinSize(minHeight = 48.dp)
+                                                    .testTag("publish_text_menu_btn"),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) {
+                                                Text("Publish Menu")
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    menuTextInput = "PG Lobster Hudut - BZ$26 [SPECIAL]\nStew Chicken Rice & Beans - BZ$15\nSpicy Conch Fritters - BZ$18"
+                                                },
+                                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) {
+                                                Text("Sample")
+                                            }
+                                        }
+
+                                        Spacer(Modifier.height(6.dp))
+                                        TextButton(
+                                            onClick = { showWebImport = !showWebImport },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                            contentPadding = PaddingValues(0.dp)
+                                        ) {
+                                            Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(if (showWebImport) "Hide web link import" else "Import from a web link instead")
+                                        }
+
+                                        AnimatedVisibility(visible = showWebImport) {
+                                            Column {
+                                                OutlinedTextField(
+                                                    value = menuUrlInput,
+                                                    onValueChange = { menuUrlInput = it },
+                                                    label = { Text("Menu Text URL") },
+                                                    placeholder = { Text("https://example.com/daily-menu.txt") },
+                                                    singleLine = true,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                Spacer(Modifier.height(8.dp))
+                                                OutlinedButton(
+                                                    onClick = { onImportDailyMenuUrl(selectedVendorId, menuUrlInput) },
+                                                    enabled = !uiState.isImportingMenuUrl && menuUrlInput.isNotBlank(),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .defaultMinSize(minHeight = 48.dp),
+                                                    shape = RoundedCornerShape(12.dp)
+                                                ) {
+                                                    if (uiState.isImportingMenuUrl) {
+                                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                        Spacer(Modifier.width(8.dp))
+                                                    }
+                                                    Text("Fetch & Publish URL")
+                                                }
+                                            }
+                                        }
                                     }
-                                    Text("Fetch & Publish from Web Link")
                                 }
                             }
                         }
                     }
 
-                    // Dynamic Availability Header
+                    // Live Availability Header
                     item {
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(
@@ -310,26 +375,26 @@ fun PlatformHubScreen(
                                     Icon(
                                         Icons.Filled.Inventory,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
-                                        text = "Live Kitchen Availability (${uiState.allMealsWithVendor.size} dishes)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        text = "Live Kitchen Stock (${uiState.allMealsWithVendor.size})",
+                                        style = MaterialTheme.typography.titleMedium
                                     )
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Mark any dish Sold Out to immediately hide it from Discover & Map.",
+                                    text = "Mark dishes Sold Out to hide them from Discover & Map immediately.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Spacer(Modifier.height(10.dp))
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    dateOptions.forEach { (label, dateVal) ->
+                                Spacer(Modifier.height(8.dp))
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(dateOptions) { (label, dateVal) ->
                                         FilterChip(
                                             selected = uiState.vendorDate == dateVal,
                                             onClick = { onSelectVendorDate(dateVal) },
+                                            shape = RoundedCornerShape(999.dp),
                                             leadingIcon = {
                                                 Icon(Icons.Filled.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
                                             },
@@ -342,10 +407,11 @@ fun PlatformHubScreen(
                     }
 
                     items(uiState.allMealsWithVendor, key = { it.meal.id }) { item ->
-                        Card(
+                        Surface(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 1.dp,
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(
@@ -385,6 +451,7 @@ fun PlatformHubScreen(
                                             selected = selected,
                                             onClick = { onUpdateAvailability(item.meal.id, status, item.isDailySpecial) },
                                             modifier = Modifier.testTag("avail_${item.meal.id}_${status.name.lowercase()}"),
+                                            shape = RoundedCornerShape(999.dp),
                                             label = { Text(status.label, style = MaterialTheme.typography.labelSmall) },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = activeColor.copy(alpha = 0.16f),
@@ -408,6 +475,8 @@ fun PlatformHubScreen(
                 var priceInput by remember { mutableStateOf("18.00") }
                 var contactNote by remember { mutableStateOf("") }
                 var filterCategory by remember { mutableStateOf<SupplierCategory?>(null) }
+                var showAddForm by remember { mutableStateOf(false) }
+                var showPricingTiers by remember { mutableStateOf(false) }
 
                 val districts = remember {
                     listOf(
@@ -430,83 +499,232 @@ fun PlatformHubScreen(
 
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Revenue & Freemium Strategy Card
                     item {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 1.5.dp,
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clickable { showAddForm = !showAddForm }
+                                        .padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primary,
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.size(38.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(
-                                            Icons.Filled.TrendingUp,
-                                            contentDescription = null,
-                                            tint = GarifunaFlagYellow,
-                                            modifier = Modifier.padding(8.dp)
-                                        )
+                                        Icon(Icons.Filled.AddBusiness, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Column {
+                                            Text("List Farm & Spice Products Free", style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                text = "Tap to add produce, food, or seasonings (BZ$0)",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
-                                    Column {
-                                        Text(
-                                            text = "Belize Supplier Portal • Free to Paid Revenue",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                        Text(
-                                            text = "Upload food, seasonings & vegetables free — upgrade anytime to boost district visibility.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = if (showAddForm) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                        contentDescription = "Toggle supplier form"
+                                    )
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                SupplierPlanTier.entries.forEach { tier ->
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f),
-                                        shape = RoundedCornerShape(12.dp),
+
+                                AnimatedVisibility(visible = showAddForm) {
+                                    Column(
                                         modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 3.dp)
+                                            .padding(horizontal = 16.dp)
+                                            .padding(bottom = 16.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                        OutlinedTextField(
+                                            value = supplierName,
+                                            onValueChange = { supplierName = it },
+                                            label = { Text("Business Name") },
+                                            placeholder = { Text("e.g., Toledo Fresh Farms PG") },
+                                            singleLine = true,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("supplier_name_input")
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        OutlinedTextField(
+                                            value = productName,
+                                            onValueChange = { productName = it },
+                                            label = { Text("Product Name") },
+                                            placeholder = { Text("e.g., Red Recado Paste & Habanero Crate") },
+                                            singleLine = true,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("supplier_product_input")
+                                        )
+                                        Spacer(Modifier.height(10.dp))
+
+                                        Text("Category", style = MaterialTheme.typography.labelLarge)
+                                        Spacer(Modifier.height(4.dp))
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(tier.label, style = MaterialTheme.typography.labelLarge)
-                                                Text(
-                                                    text = tier.recommendationNote,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            SupplierCategory.entries.forEach { cat ->
+                                                FilterChip(
+                                                    selected = selectedCategory == cat,
+                                                    onClick = { selectedCategory = cat },
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    label = { Text(cat.label, style = MaterialTheme.typography.labelSmall) }
                                                 )
                                             }
-                                            Spacer(Modifier.width(8.dp))
-                                            Surface(
-                                                color = if (tier == SupplierPlanTier.FREE_STARTER) {
-                                                    ReefSuccess.copy(alpha = 0.14f)
-                                                } else {
-                                                    GarifunaFlagYellow.copy(alpha = 0.35f)
-                                                },
-                                                shape = RoundedCornerShape(8.dp)
-                                            ) {
-                                                Text(
-                                                    text = tier.priceLabel,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (tier == SupplierPlanTier.FREE_STARTER) ReefSuccess else GarifunaFlagBlack,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        }
+
+                                        Spacer(Modifier.height(10.dp))
+                                        Text("District", style = MaterialTheme.typography.labelLarge)
+                                        Spacer(Modifier.height(4.dp))
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(districts) { dist ->
+                                                FilterChip(
+                                                    selected = selectedDistrict == dist,
+                                                    onClick = { selectedDistrict = dist },
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    label = { Text(dist.removeSuffix(" District"), style = MaterialTheme.typography.labelSmall) }
                                                 )
+                                            }
+                                        }
+
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedTextField(
+                                                value = unitLabel,
+                                                onValueChange = { unitLabel = it },
+                                                label = { Text("Pack / Unit") },
+                                                singleLine = true,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            OutlinedTextField(
+                                                value = priceInput,
+                                                onValueChange = { priceInput = it },
+                                                label = { Text("Price (BZD)") },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                singleLine = true,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        OutlinedTextField(
+                                            value = contactNote,
+                                            onValueChange = { contactNote = it },
+                                            label = { Text("WhatsApp / Drop-off Note") },
+                                            placeholder = { Text("e.g., WhatsApp +501-615-0022") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        Button(
+                                            onClick = {
+                                                val parsedPrice = priceInput.toDoubleOrNull() ?: 15.0
+                                                onSubmitFreeSupplierProduct(
+                                                    supplierName,
+                                                    productName,
+                                                    selectedCategory,
+                                                    selectedDistrict,
+                                                    unitLabel,
+                                                    parsedPrice,
+                                                    contactNote
+                                                )
+                                                supplierName = ""
+                                                productName = ""
+                                                contactNote = ""
+                                            },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .testTag("submit_free_supplier_btn"),
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Text("Publish Free Listing (BZ$0)")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clickable { showPricingTiers = !showPricingTiers }
+                                        .padding(14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            text = "Supplier Boost Plans (Free to Paid)",
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = if (showPricingTiers) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                        contentDescription = "Toggle supplier pricing"
+                                    )
+                                }
+
+                                AnimatedVisibility(visible = showPricingTiers) {
+                                    Column(
+                                        modifier = Modifier
+                                            .padding(horizontal = 14.dp)
+                                            .padding(bottom = 14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        SupplierPlanTier.entries.forEach { tier ->
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(tier.label, style = MaterialTheme.typography.labelLarge)
+                                                        Text(
+                                                            text = tier.recommendationNote,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text = tier.priceLabel,
+                                                        style = TabularPriceStyle.copy(fontSize = MaterialTheme.typography.labelMedium.fontSize),
+                                                        color = if (tier == SupplierPlanTier.FREE_STARTER) ReefSuccess else MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -515,156 +733,27 @@ fun PlatformHubScreen(
                         }
                     }
 
-                    // Free Supplier Product Upload Form
-                    item {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(Icons.Filled.AddBusiness, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Text("Upload Product Free (Food, Seasonings, Veggies)", style = MaterialTheme.typography.titleMedium)
-                                }
-                                Spacer(Modifier.height(10.dp))
-
-                                OutlinedTextField(
-                                    value = supplierName,
-                                    onValueChange = { supplierName = it },
-                                    label = { Text("Farm / Supplier Business Name") },
-                                    placeholder = { Text("e.g., Toledo Fresh Farms PG") },
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("supplier_name_input")
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(
-                                    value = productName,
-                                    onValueChange = { productName = it },
-                                    label = { Text("Product Name (Food, Seasoning, or Veggies)") },
-                                    placeholder = { Text("e.g., Red Recado Paste & Habanero Crate") },
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("supplier_product_input")
-                                )
-                                Spacer(Modifier.height(10.dp))
-
-                                Text("Product Category", style = MaterialTheme.typography.labelLarge)
-                                Spacer(Modifier.height(4.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    SupplierCategory.entries.forEach { cat ->
-                                        FilterChip(
-                                            selected = selectedCategory == cat,
-                                            onClick = { selectedCategory = cat },
-                                            label = { Text(cat.label, style = MaterialTheme.typography.labelSmall) }
-                                        )
-                                    }
-                                }
-
-                                Spacer(Modifier.height(10.dp))
-                                Text("Belize District", style = MaterialTheme.typography.labelLarge)
-                                Spacer(Modifier.height(4.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    districts.forEach { dist ->
-                                        FilterChip(
-                                            selected = selectedDistrict == dist,
-                                            onClick = { selectedDistrict = dist },
-                                            label = { Text(dist.removeSuffix(" District"), style = MaterialTheme.typography.labelSmall) }
-                                        )
-                                    }
-                                }
-
-                                Spacer(Modifier.height(10.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedTextField(
-                                        value = unitLabel,
-                                        onValueChange = { unitLabel = it },
-                                        label = { Text("Pack / Unit") },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    OutlinedTextField(
-                                        value = priceInput,
-                                        onValueChange = { priceInput = it },
-                                        label = { Text("Price (BZD)") },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(
-                                    value = contactNote,
-                                    onValueChange = { contactNote = it },
-                                    label = { Text("WhatsApp / Delivery Note") },
-                                    placeholder = { Text("e.g., WhatsApp +501-615-0022 • PG Town drop-off") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Button(
-                                    onClick = {
-                                        val parsedPrice = priceInput.toDoubleOrNull() ?: 15.0
-                                        onSubmitFreeSupplierProduct(
-                                            supplierName,
-                                            productName,
-                                            selectedCategory,
-                                            selectedDistrict,
-                                            unitLabel,
-                                            parsedPrice,
-                                            contactNote
-                                        )
-                                        supplierName = ""
-                                        productName = ""
-                                        contactNote = ""
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("submit_free_supplier_btn"),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    Text("Upload Product Free (BZ$0)")
-                                }
-                            }
-                        }
-                    }
-
-                    // Live Supplier Marketplace Listings with Boost Recommendations
                     item {
                         Column {
                             Text(
-                                text = "Live Supplier Stock (${displayedSuppliers.size})",
+                                text = "Supplier Directory (${displayedSuppliers.size})",
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Spacer(Modifier.height(6.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                FilterChip(
-                                    selected = filterCategory == null,
-                                    onClick = { filterCategory = null },
-                                    label = { Text("All", style = MaterialTheme.typography.labelSmall) }
-                                )
-                                SupplierCategory.entries.forEach { cat ->
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item {
+                                    FilterChip(
+                                        selected = filterCategory == null,
+                                        onClick = { filterCategory = null },
+                                        shape = RoundedCornerShape(999.dp),
+                                        label = { Text("All", style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                                items(SupplierCategory.entries) { cat ->
                                     FilterChip(
                                         selected = filterCategory == cat,
                                         onClick = { filterCategory = cat },
+                                        shape = RoundedCornerShape(999.dp),
                                         label = { Text(cat.label.substringBefore(" "), style = MaterialTheme.typography.labelSmall) }
                                     )
                                 }
@@ -675,11 +764,12 @@ fun PlatformHubScreen(
                     items(displayedSuppliers, key = { it.id }) { prod ->
                         val cat = enumValues<SupplierCategory>().firstOrNull { it.name == prod.category } ?: SupplierCategory.FOOD
                         val tier = enumValues<SupplierPlanTier>().firstOrNull { it.name == prod.planTier } ?: SupplierPlanTier.FREE_STARTER
-                        Card(
+                        Surface(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 1.dp,
                             border = BorderStroke(
-                                width = if (tier != SupplierPlanTier.FREE_STARTER) 1.5.dp else 1.dp,
+                                width = if (tier != SupplierPlanTier.FREE_STARTER) 1.5.dp else 0.5.dp,
                                 color = if (tier != SupplierPlanTier.FREE_STARTER) GarifunaFlagYellow else MaterialTheme.colorScheme.outlineVariant
                             )
                         ) {
@@ -690,76 +780,63 @@ fun PlatformHubScreen(
                                     verticalAlignment = Alignment.Top
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Surface(
-                                            color = if (tier == SupplierPlanTier.FREE_STARTER) {
-                                                MaterialTheme.colorScheme.surfaceContainerLow
-                                            } else {
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            },
-                                            shape = RoundedCornerShape(6.dp)
-                                        ) {
-                                            Text(
-                                                text = "${cat.label} • ${tier.label}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = "${cat.label} • ${tier.label}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(Modifier.height(2.dp))
                                         Text(prod.productName, style = MaterialTheme.typography.titleSmall)
                                         Text(
                                             text = "${prod.supplierName} • ${prod.district}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        Text(
-                                            text = "${prod.unitLabel} • ${prod.contactNote}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        if (prod.contactNote.isNotBlank()) {
+                                            Text(
+                                                text = "${prod.unitLabel} • ${prod.contactNote}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = "BZ$${"%.2f".format(prod.priceBzd)}",
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = TabularPriceStyle,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
 
                                 if (tier == SupplierPlanTier.FREE_STARTER) {
-                                    Spacer(Modifier.height(10.dp))
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        shape = RoundedCornerShape(10.dp)
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.weight(1f),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Filled.AutoAwesome,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.tertiary,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = "Recommended: Boost in ${prod.district.removeSuffix(" District")} (BZ$25/wk)",
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
-                                            }
-                                            TextButton(
-                                                onClick = { onUpgradeSupplierPlan(prod.id, SupplierPlanTier.FEATURED_BOOST) }
-                                            ) {
-                                                Text("Boost", style = MaterialTheme.typography.labelMedium)
-                                            }
+                                            Icon(
+                                                Icons.Filled.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = "Pin top in ${prod.district.removeSuffix(" District")} (BZ$25/wk)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = { onUpgradeSupplierPlan(prod.id, SupplierPlanTier.FEATURED_BOOST) },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                                        ) {
+                                            Text("Boost", style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
                                 }
@@ -774,12 +851,12 @@ fun PlatformHubScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Bilingual Belizean WhatsApp Demo Card
                     item {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                            border = BorderStroke(1.dp, WhatsAppGreen.copy(alpha = 0.4f))
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 1.5.dp,
+                            border = BorderStroke(0.5.dp, WhatsAppGreen.copy(alpha = 0.4f))
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Row(
@@ -787,11 +864,11 @@ fun PlatformHubScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, tint = WhatsAppGreen)
-                                    Text("WhatsApp Belize Business Ordering & Menu Bot", style = MaterialTheme.typography.titleMedium)
+                                    Text("WhatsApp Ordering Bot", style = MaterialTheme.typography.titleMedium)
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "Low-bandwidth multilingual ordering & text-based restaurant menu updates in English, Kriol & Español.",
+                                    text = "Low-bandwidth ordering in English, Kriol, and Español.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -801,6 +878,7 @@ fun PlatformHubScreen(
                                         FilterChip(
                                             selected = uiState.whatsAppLanguage == lang,
                                             onClick = { onSelectWhatsAppLang(lang) },
+                                            shape = RoundedCornerShape(999.dp),
                                             label = { Text(lang) }
                                         )
                                     }
@@ -854,20 +932,22 @@ fun PlatformHubScreen(
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
                                 ) {
-                                    Text("Launch WhatsApp Order Demo")
+                                    Text("Open in WhatsApp")
                                 }
                             }
                         }
                     }
 
-                    // Belize Banking Integration Showcase
                     item {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 1.dp,
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Row(
@@ -875,14 +955,14 @@ fun PlatformHubScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(Icons.Filled.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Text("Belize Banking & Local Settlement", style = MaterialTheme.typography.titleMedium)
+                                    Text("Supported Belize Payment Methods", style = MaterialTheme.typography.titleMedium)
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 BelizeBankMethod.entries.forEach { method ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 6.dp),
+                                            .padding(vertical = 8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -911,65 +991,81 @@ fun PlatformHubScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text("Extensible Belize Architecture", style = MaterialTheme.typography.titleMedium)
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = "• Geohash Indexing (${uiState.userGeohash}) across all 6 Belize Districts (Belize, Toledo, Stann Creek, Cayo, Orange Walk, Corozal)\n" +
-                                        "• Free-to-Paid Supplier Hub for food, seasonings, and produce with Featured Boost (BZ$25/wk) & Partner (BZ$75/mo) monetization\n" +
-                                        "• Text / SMS & Web-Link Daily Menu Parser (${uiState.customDailyMealsCount} live uploaded dish(es))\n" +
-                                        "• Offline Room SQLite Persistence for preferences, vendor stock, suppliers, and orders",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    item {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Filled.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Persisted Order History (${uiState.orderHistory.size})", style = MaterialTheme.typography.titleMedium)
+                            Text("Order History (${uiState.orderHistory.size})", style = MaterialTheme.typography.titleMedium)
                         }
                     }
 
-                    items(uiState.orderHistory, key = { it.id }) { order ->
-                        Card(
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                    if (uiState.orderHistory.isEmpty()) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(order.mealTitle, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "No orders placed yet. Tap any dish in Discover to order.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        items(uiState.orderHistory, key = { it.id }) { order ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                shadowElevation = 1.dp,
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(order.mealTitle, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            text = "${order.vendorName} • ${order.fulfillmentMode}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = order.paymentMethod,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                     Text(
-                                        text = "${order.vendorName} • ${order.fulfillmentMode}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = order.paymentMethod,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        text = "BZ$${"%.2f".format(order.priceBzd)}",
+                                        style = TabularPriceStyle,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text("Coverage & Offline Sync", style = MaterialTheme.typography.titleSmall)
+                                Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "BZ$${"%.2f".format(order.priceBzd)}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                                    text = "• Covers all 6 Belize Districts (Belize, Toledo, Stann Creek, Cayo, Orange Walk, Corozal)\n" +
+                                        "• ${uiState.customDailyMealsCount} live uploaded dish(es) synced locally\n" +
+                                        "• Offline storage enabled for preferences, vendor stock, suppliers, and orders",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }

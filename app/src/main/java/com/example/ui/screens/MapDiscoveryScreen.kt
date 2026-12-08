@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,18 +26,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,21 +44,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.data.model.FulfillmentMode
 import com.example.data.model.MealSearchResult
-import com.example.domain.SmartDiscoveryEngine
 import com.example.ui.KainaUiState
 import com.example.ui.components.SponsoredProductTag
+import com.example.ui.theme.TabularPriceStyle
 import kotlin.math.roundToInt
 
 @Composable
@@ -86,82 +90,89 @@ fun MapDiscoveryScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Top Radar Controls
+        // Editorial Top Map Controls
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 1.dp
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            tonalElevation = 0.dp
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Nearby Geohash Map", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            text = "${uiState.currentZone.name} • Geohash ${uiState.userGeohash}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Nearby Map", style = MaterialTheme.typography.headlineMedium)
+                            Text(
+                                text = "${uiState.currentZone.townOrCity} • ${pinnedVendors.size} kitchens within ${uiState.radiusMiles} mi",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        FilterChip(
+                            selected = uiState.closestMatchMode,
+                            onClick = onToggleClosestMatch,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 44.dp)
+                                .testTag("map_closest_match_btn"),
+                            shape = RoundedCornerShape(999.dp),
+                            label = { Text("Closest") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.NearMe, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                            )
                         )
                     }
-                    FilterChip(
-                        selected = uiState.closestMatchMode,
-                        onClick = onToggleClosestMatch,
-                        modifier = Modifier.testTag("map_closest_match_btn"),
-                        label = { Text("Closest Match") },
-                        leadingIcon = {
-                            Icon(Icons.Filled.NearMe, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-                }
 
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Radius: ${uiState.radiusMiles} mi",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Slider(
-                        value = uiState.radiusMiles.toFloat(),
-                        onValueChange = { onSetRadius(it.roundToInt()) },
-                        valueRange = 1f..10f,
-                        steps = 8,
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = uiState.fulfillmentMode == FulfillmentMode.PICKUP_NEARBY,
-                        onClick = {
-                            val next = if (uiState.fulfillmentMode == FulfillmentMode.DELIVERY) {
-                                FulfillmentMode.PICKUP_NEARBY
-                            } else {
-                                FulfillmentMode.DELIVERY
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "${uiState.radiusMiles} mi",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Slider(
+                            value = uiState.radiusMiles.toFloat(),
+                            onValueChange = { onSetRadius(it.roundToInt()) },
+                            valueRange = 1f..10f,
+                            steps = 8,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = uiState.fulfillmentMode == FulfillmentMode.PICKUP_NEARBY,
+                            onClick = {
+                                val next = if (uiState.fulfillmentMode == FulfillmentMode.DELIVERY) {
+                                    FulfillmentMode.PICKUP_NEARBY
+                                } else {
+                                    FulfillmentMode.DELIVERY
+                                }
+                                onSetFulfillment(next)
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            label = {
+                                Text(if (uiState.fulfillmentMode == FulfillmentMode.DELIVERY) "Delivery" else "Pickup")
                             }
-                            onSetFulfillment(next)
-                        },
-                        label = {
-                            Text(if (uiState.fulfillmentMode == FulfillmentMode.DELIVERY) "Delivery" else "Pickup")
-                        }
-                    )
+                        )
+                    }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
 
-        // Interactive Coastal Belize Canvas Map with Vendor & Service Pins
+        // Architectural Coastal Cartography Canvas
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -173,27 +184,28 @@ fun MapDiscoveryScreen(
             val centerX = mapWidthPx * 0.48f
             val centerY = mapHeightPx * 0.52f
 
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                shape = RoundedCornerShape(20.dp),
+                shadowElevation = 2.dp,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    val landColor = Color(0xFFFAF6EB)
-                    val seaColor = Color(0xFFD7EFF5)
-                    val roadColor = Color(0xFFE3DAC4)
-                    val ringColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
+                    val landColor = Color(0xFFF6F4EE)
+                    val seaColor = Color(0xFFDCE8EC)
+                    val arterialRoad = Color(0xFFE7E2D6)
+                    val localStreet = Color(0xFFEDE9DF)
+                    val ringColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)
 
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         drawRect(color = landColor)
 
-                        // Caribbean Sea coastline along the eastern edge
                         val seaPath = Path().apply {
-                            moveTo(size.width * 0.72f, 0f)
+                            moveTo(size.width * 0.74f, 0f)
                             cubicTo(
-                                size.width * 0.85f, size.height * 0.30f,
-                                size.width * 0.65f, size.height * 0.65f,
-                                size.width * 0.82f, size.height
+                                size.width * 0.86f, size.height * 0.30f,
+                                size.width * 0.68f, size.height * 0.65f,
+                                size.width * 0.83f, size.height
                             )
                             lineTo(size.width, size.height)
                             lineTo(size.width, 0f)
@@ -201,109 +213,114 @@ fun MapDiscoveryScreen(
                         }
                         drawPath(path = seaPath, color = seaColor)
 
-                        // Subtle Belize arterial roads
-                        for (i in 1..5) {
-                            val y = size.height * (i * 0.17f)
-                            drawLine(roadColor, Offset(0f, y), Offset(size.width * 0.76f, y + 18f), strokeWidth = 3f)
+                        // Fine local grid streets
+                        for (i in 1..7) {
+                            val y = size.height * (i * 0.125f)
+                            drawLine(localStreet, Offset(0f, y), Offset(size.width * 0.78f, y + 10f), strokeWidth = 1.5f)
                         }
-                        for (j in 1..4) {
-                            val x = size.width * (j * 0.18f)
-                            drawLine(roadColor, Offset(x, 0f), Offset(x - 16f, size.height), strokeWidth = 3f)
+                        for (j in 1..6) {
+                            val x = size.width * (j * 0.13f)
+                            drawLine(localStreet, Offset(x, 0f), Offset(x - 10f, size.height), strokeWidth = 1.5f)
                         }
+                        // Primary coastal & inland arteries
+                        drawLine(arterialRoad, Offset(0f, size.height * 0.45f), Offset(size.width * 0.76f, size.height * 0.50f), strokeWidth = 5f)
+                        drawLine(arterialRoad, Offset(size.width * 0.42f, 0f), Offset(size.width * 0.36f, size.height), strokeWidth = 5f)
 
-                        // Concentric Geohash Radius Rings
                         val maxRadiusPx = size.minDimension * 0.42f
-                        val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
+                        val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
                         drawCircle(
                             color = ringColor,
                             radius = maxRadiusPx,
                             center = Offset(centerX, centerY),
-                            style = Stroke(width = 3f, pathEffect = dash)
+                            style = Stroke(width = 2.5f, pathEffect = dash)
                         )
                         drawCircle(
                             color = ringColor,
                             radius = maxRadiusPx * 0.55f,
                             center = Offset(centerX, centerY),
-                            style = Stroke(width = 2.5f, pathEffect = dash)
+                            style = Stroke(width = 2f, pathEffect = dash)
                         )
 
-                        // User GPS / Zone Center Pulse (Garifuna Gold halo + Obsidian core)
+                        // User anchor dot
                         drawCircle(
-                            color = Color(0x3BE6A100),
-                            radius = 30f,
+                            color = Color(0x33D99000),
+                            radius = 28f,
                             center = Offset(centerX, centerY)
                         )
                         drawCircle(
-                            color = Color(0xFF18181C),
-                            radius = 12f,
+                            color = Color(0xFF16161A),
+                            radius = 11f,
                             center = Offset(centerX, centerY)
                         )
                         drawCircle(
                             color = Color(0xFFF5B700),
-                            radius = 5f,
+                            radius = 4.5f,
                             center = Offset(centerX, centerY)
                         )
                     }
 
-                    // GPS Refresh Pill
+                    // 48dp-compliant GPS Refresh Pill
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.94f),
-                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.96f),
+                        shape = RoundedCornerShape(999.dp),
                         shadowElevation = 2.dp,
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(12.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .clickable { onRequestGps() }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 Icons.Filled.MyLocation,
-                                contentDescription = "Refresh GPS",
+                                contentDescription = "Use approximate location",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = if (uiState.isGpsActive) "GPS Locked" else "Recenter GPS",
-                                style = MaterialTheme.typography.labelSmall
+                                text = if (uiState.isGpsActive) "GPS Active" else "Use GPS",
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
                     }
 
-                    // Map Legend
+                    // Compact Legend Pill
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.95f),
+                        shape = RoundedCornerShape(999.dp),
+                        shadowElevation = 1.dp,
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            LegendDot(color = MaterialTheme.colorScheme.secondary, label = "Grace Partner")
                             LegendDot(color = MaterialTheme.colorScheme.primary, label = "Kitchen")
-                            LegendDot(color = Color(0xFF2563EB), label = "Services")
+                            LegendDot(color = MaterialTheme.colorScheme.secondary, label = "Partner")
                         }
                     }
 
-                    // Vendor Pins projected relative to user lat/lng
+                    // Price Pin Markers
                     val scaleFactor = (mapWidthPx.coerceAtMost(mapHeightPx) * 0.36f) / (uiState.radiusMiles.coerceAtLeast(1) * 0.015f)
                     pinnedVendors.forEach { item ->
                         val dLat = (item.vendor.latitude - uiState.userLat).toFloat()
                         val dLon = (item.vendor.longitude - uiState.userLng).toFloat()
-                        val pinX = (centerX + dLon * scaleFactor).coerceIn(40f, mapWidthPx - 140f)
-                        val pinY = (centerY - dLat * scaleFactor).coerceIn(60f, mapHeightPx - 90f)
+                        val pinX = (centerX + dLon * scaleFactor).coerceIn(48f, mapWidthPx - 144f)
+                        val pinY = (centerY - dLat * scaleFactor).coerceIn(72f, mapHeightPx - 96f)
                         val isSelected = selectedResult?.vendor?.id == item.vendor.id
-                        val pinColor = if (item.vendor.isGraceKennedyPartner) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            MaterialTheme.colorScheme.primary
+                        val pinColor = when {
+                            isSelected -> MaterialTheme.colorScheme.tertiary
+                            item.vendor.isGraceKennedyPartner -> MaterialTheme.colorScheme.secondary
+                            else -> MaterialTheme.colorScheme.primary
                         }
                         val pinContentColor = if (isSelected || !item.vendor.isGraceKennedyPartner) {
                             Color.White
@@ -314,15 +331,16 @@ fun MapDiscoveryScreen(
                         Surface(
                             modifier = Modifier
                                 .offset { IntOffset((pinX - 36).roundToInt(), (pinY - 22).roundToInt()) }
+                                .defaultMinSize(minHeight = 40.dp)
                                 .testTag("map_pin_${item.vendor.id}")
                                 .clickable { onSelectVendor(item.vendor.id) },
-                            color = if (isSelected) MaterialTheme.colorScheme.tertiary else pinColor,
-                            shape = RoundedCornerShape(14.dp),
+                            color = pinColor,
+                            shape = RoundedCornerShape(999.dp),
                             shadowElevation = if (isSelected) 6.dp else 2.dp,
                             border = BorderStroke(1.5.dp, Color.White)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -342,16 +360,17 @@ fun MapDiscoveryScreen(
                         }
                     }
 
-                    // Extensible Service Pins (Plumber / Electrician preview)
-                    uiState.serviceResults.take(2).forEach { srv ->
+                    // Cohesive Warm Charcoal Service Pin Preview
+                    uiState.serviceResults.take(1).forEach { srv ->
                         val dLat = (srv.provider.latitude - uiState.userLat).toFloat()
                         val dLon = (srv.provider.longitude - uiState.userLng).toFloat()
                         val pinX = (centerX + dLon * scaleFactor).coerceIn(48f, mapWidthPx - 120f)
-                        val pinY = (centerY - dLat * scaleFactor).coerceIn(70f, mapHeightPx - 90f)
+                        val pinY = (centerY - dLat * scaleFactor).coerceIn(72f, mapHeightPx - 96f)
                         Surface(
-                            modifier = Modifier.offset { IntOffset((pinX - 24).roundToInt(), (pinY + 12).roundToInt()) },
-                            color = Color(0xFF2563EB),
+                            modifier = Modifier.offset { IntOffset((pinX - 24).roundToInt(), (pinY + 14).roundToInt()) },
+                            color = MaterialTheme.colorScheme.tertiary,
                             shape = CircleShape,
+                            shadowElevation = 2.dp,
                             border = BorderStroke(1.5.dp, Color.White)
                         ) {
                             Icon(
@@ -368,17 +387,18 @@ fun MapDiscoveryScreen(
             }
         }
 
-        // Selected Vendor Bottom Carousel / Preview Card
+        // Selected Vendor Floating Card with Dish Thumbnails
         if (selectedResult != null) {
             val vendorDishes = vendorGroups[selectedResult.vendor.id].orEmpty()
-            Card(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp)
                     .padding(bottom = 12.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                shadowElevation = 2.dp,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(
@@ -389,18 +409,18 @@ fun MapDiscoveryScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(selectedResult.vendor.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "${"%.1f".format(selectedResult.distanceMiles)} mi • ${selectedResult.estimatedMinutes} min • ${selectedResult.geohash}",
+                                text = "${"%.1f".format(selectedResult.distanceMiles)} mi • ${selectedResult.estimatedMinutes} min • ${selectedResult.vendor.townOrCity}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         if (selectedResult.vendor.isGraceKennedyPartner) {
-                            SponsoredProductTag(label = "Grace Partner")
+                            SponsoredProductTag(label = "Partner")
                         }
                     }
                     Spacer(Modifier.height(10.dp))
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(end = 4.dp)
                     ) {
                         items(vendorDishes, key = { it.meal.id }) { dish ->
@@ -408,14 +428,22 @@ fun MapDiscoveryScreen(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier
-                                    .width(230.dp)
+                                    .width(248.dp)
                                     .clickable { onOrderMeal(dish) }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier.padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    Image(
+                                        painter = painterResource(id = dish.meal.imageRes),
+                                        contentDescription = dish.meal.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(52.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                    )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = dish.meal.title,
@@ -424,15 +452,15 @@ fun MapDiscoveryScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "BZ$${"%.2f".format(dish.meal.priceBzd)} • ${dish.matchScore}% match",
-                                            style = MaterialTheme.typography.bodySmall,
+                                            text = "BZ$${"%.2f".format(dish.meal.priceBzd)}",
+                                            style = TabularPriceStyle.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize),
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
-                                    Spacer(Modifier.width(8.dp))
                                     Button(
                                         onClick = { onOrderMeal(dish) },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Text("Order", style = MaterialTheme.typography.labelSmall)
@@ -444,17 +472,35 @@ fun MapDiscoveryScreen(
                 }
             }
         } else {
-            Box(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Text(
-                    text = "No open kitchens inside ${uiState.radiusMiles} miles. Expand the radius slider above.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "No kitchens within ${uiState.radiusMiles} miles.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(
+                        onClick = { onSetRadius(10) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text("Expand to 10 mi", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
         }
     }

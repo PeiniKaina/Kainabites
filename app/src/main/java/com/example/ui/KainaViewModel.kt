@@ -42,7 +42,7 @@ enum class AppTab(val label: String) {
     DISCOVER("Discover"),
     MAP("Map"),
     ASK_AI("Ask AI"),
-    PLATFORM("Platform")
+    PLATFORM("Hub")
 }
 
 enum class PlatformSection(val label: String) {
@@ -72,7 +72,8 @@ data class SearchParams(
     val vendorDate: String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
     val selectedMapVendorId: String? = null,
     val whatsAppLanguage: String = "English",
-    val isImportingMenuUrl: Boolean = false
+    val isImportingMenuUrl: Boolean = false,
+    val locationPermissionDenied: Boolean = false
 )
 
 data class KainaUiState(
@@ -87,6 +88,7 @@ data class KainaUiState(
     val currentZone: BelizeZone = SeedCatalog.zones.first(),
     val customAddress: String = "",
     val isGpsActive: Boolean = false,
+    val locationPermissionDenied: Boolean = false,
     val userLat: Double = SeedCatalog.zones.first().latitude,
     val userLng: Double = SeedCatalog.zones.first().longitude,
     val userGeohash: String = SmartDiscoveryEngine.encodeGeohash(
@@ -217,6 +219,7 @@ class KainaViewModel(
             currentZone = zone,
             customAddress = prefs.customAddress,
             isGpsActive = params.gpsActive,
+            locationPermissionDenied = params.locationPermissionDenied,
             userLat = lat,
             userLng = lng,
             userGeohash = SmartDiscoveryEngine.encodeGeohash(lat, lng),
@@ -326,7 +329,7 @@ class KainaViewModel(
     }
 
     fun selectZone(zoneId: String, customAddress: String = "") {
-        paramsFlow.update { it.copy(gpsActive = false) }
+        paramsFlow.update { it.copy(gpsActive = false, locationPermissionDenied = false) }
         viewModelScope.launch {
             val prefs = uiState.value.preferences
             repository.savePreferences(
@@ -336,8 +339,22 @@ class KainaViewModel(
     }
 
     fun applyGpsLocation(lat: Double, lng: Double) {
-        paramsFlow.update { it.copy(gpsLat = lat, gpsLng = lng, gpsActive = true) }
-        toastFlow.value = "Live GPS enabled (${ "%.3f".format(lat) }, ${ "%.3f".format(lng) })"
+        paramsFlow.update {
+            it.copy(gpsLat = lat, gpsLng = lng, gpsActive = true, locationPermissionDenied = false)
+        }
+        toastFlow.value = "Using approximate device location"
+    }
+
+    fun onGpsFixUnavailable() {
+        val zoneName = uiState.value.currentZone.townOrCity
+        paramsFlow.update { it.copy(gpsActive = false) }
+        toastFlow.value = "GPS signal unavailable — showing dishes around $zoneName"
+    }
+
+    fun onLocationPermissionDenied() {
+        val zoneName = uiState.value.currentZone.townOrCity
+        paramsFlow.update { it.copy(gpsActive = false, locationPermissionDenied = true) }
+        toastFlow.value = "Location off — pick any Belize town manually (using $zoneName)"
     }
 
     fun updateDietaryPreferences(

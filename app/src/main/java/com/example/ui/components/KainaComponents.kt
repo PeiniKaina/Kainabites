@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,10 +34,9 @@ import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
@@ -71,11 +71,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.SeedCatalog
 import com.example.data.model.AvailabilityStatus
 import com.example.data.model.BelizeBankMethod
@@ -86,6 +84,7 @@ import com.example.data.model.MealTag
 import com.example.data.model.MealTagCategory
 import com.example.domain.ServiceSearchResult
 import com.example.ui.theme.ReefSuccess
+import com.example.ui.theme.TabularPriceStyle
 import kotlin.math.roundToInt
 
 @Composable
@@ -95,9 +94,8 @@ fun SponsoredProductTag(
 ) {
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f))
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(8.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -106,14 +104,14 @@ fun SponsoredProductTag(
         ) {
             Icon(
                 imageVector = Icons.Filled.Verified,
-                contentDescription = "Grace Kennedy partner product",
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                contentDescription = "Partner ingredient",
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(13.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -133,69 +131,19 @@ fun BrandedMealRecommendations(
     if (branded.isEmpty()) return
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(126.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_grace_kennedy_banner_1796681656310),
-                    contentDescription = "Grace Kennedy partner culinary ingredients",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xEE141416),
-                                    Color(0xB3281E04),
-                                    Color(0x33000000)
-                                )
-                            )
-                        )
-                )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(16.dp)
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondary,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.grace_kennedy_partner),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Grace Kennedy Branded Picks",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Authentic Caribbean pantry integration across Belize kitchens",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.88f)
-                    )
-                }
-            }
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text(
+                text = "Grace Kennedy Picks",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = "Local dishes made with Caribbean pantry staples",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -204,54 +152,69 @@ fun BrandedMealRecommendations(
             items(branded, key = { it.meal.id }) { item ->
                 Card(
                     modifier = Modifier
-                        .width(248.dp)
+                        .width(232.dp)
                         .testTag("gk_meal_${item.meal.id}")
                         .clickable { onOrderClick(item) },
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        item.meal.graceKennedyProductTag?.let { tag ->
-                            SponsoredProductTag(label = tag)
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        Text(
-                            text = item.meal.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "${item.vendor.name} • ${"%.1f".format(item.distanceMiles)} mi",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(112.dp)
                         ) {
-                            Text(
-                                text = "BZ$${"%.2f".format(item.meal.priceBzd)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
+                            Image(
+                                painter = painterResource(id = item.meal.imageRes),
+                                contentDescription = item.meal.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colorStops = arrayOf(
+                                                0.0f to Color.Transparent,
+                                                0.6f to Color.Transparent,
+                                                1.0f to Color(0xA60E0E12)
+                                            )
+                                        )
+                                    )
                             )
                             Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(8.dp)
+                                color = Color(0xE6141418),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(8.dp)
                             ) {
                                 Text(
-                                    text = "Order",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    text = "BZ$${"%.2f".format(item.meal.priceBzd)}",
+                                    style = TabularPriceStyle.copy(fontSize = MaterialTheme.typography.labelMedium.fontSize),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
+                        }
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = item.meal.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "${item.vendor.name} • ${"%.1f".format(item.distanceMiles)} mi",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -260,7 +223,6 @@ fun BrandedMealRecommendations(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MealResultCard(
     result: MealSearchResult,
@@ -268,238 +230,127 @@ fun MealResultCard(
     onOrderClick: (MealSearchResult) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("meal_card_${result.meal.id}")
             .clickable { onOrderClick(result) },
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.5.dp,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(152.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Image(
-                    painter = painterResource(id = result.meal.imageRes),
-                    contentDescription = result.meal.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0x99000000))
-                            )
-                        )
-                )
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                if (result.isDailySpecial || result.effectiveAvailability == AvailabilityStatus.ONLY_WEEKENDS) {
                     Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(8.dp)
+                        color = if (result.isDailySpecial) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
-                            text = "${result.matchScore}% Match",
+                            text = if (result.isDailySpecial) "Today's Special" else "Weekends Only",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                    if (result.isDailySpecial) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.tertiary,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = "Today's Special",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onTertiary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp),
-                    color = Color(0xCC111827),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.LocationOn,
-                            contentDescription = "Distance",
-                            tint = Color(0xFFFBBF24),
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "${"%.1f".format(result.distanceMiles)} mi • ${result.geohash}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        color = Color(0xCCFFFFFF),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = "Vendor rating",
-                                tint = Color(0xFFD97706),
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "${result.vendor.rating} (${result.vendor.reviewCount})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF1A1D1B)
-                            )
-                        }
-                    }
-                    Surface(
-                        color = ReefSuccess,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            text = result.effectiveAvailability.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
+                            color = if (result.isDailySpecial) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
-            }
 
-            Column(modifier = Modifier.padding(14.dp)) {
-                result.meal.graceKennedyProductTag?.let { gkTag ->
-                    SponsoredProductTag(label = gkTag)
-                    Spacer(Modifier.height(6.dp))
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = result.meal.title,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "${result.vendor.name} • ${result.vendor.townOrCity}, ${result.vendor.district.removeSuffix(" District")}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        result.vendor.socialPromoHandle?.let { handle ->
-                            Text(
-                                text = "Live Special Updates • $handle",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.tertiary
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "BZ$${"%.2f".format(result.meal.priceBzd)}",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = result.meal.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    text = result.meal.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(Modifier.height(10.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    result.meal.tags.take(4).forEach { tag ->
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = tag.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
+                    Text(
+                        text = "${result.vendor.name} • ${result.vendor.townOrCity}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = "Rating",
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "${result.vendor.rating}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(2.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Schedule,
-                            contentDescription = "Estimated time",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
+                    Column {
+                        Text(
+                            text = "BZ$${"%.2f".format(result.meal.priceBzd)}",
+                            style = TabularPriceStyle,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = if (fulfillmentMode == FulfillmentMode.DELIVERY) {
-                                "${result.estimatedMinutes} min delivery"
+                                "${result.estimatedMinutes} min • ${"%.1f".format(result.distanceMiles)} mi"
                             } else {
-                                "Ready in ${result.estimatedMinutes} min (Pickup)"
+                                "Pickup ${result.estimatedMinutes} min • ${"%.1f".format(result.distanceMiles)} mi"
                             },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
                     Button(
                         onClick = { onOrderClick(result) },
-                        modifier = Modifier.testTag("order_btn_${result.meal.id}"),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .testTag("order_btn_${result.meal.id}"),
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        Text("Order Now", style = MaterialTheme.typography.labelLarge)
+                        Text("Order", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
+
+            Image(
+                painter = painterResource(id = result.meal.imageRes),
+                contentDescription = result.meal.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            )
         }
     }
 }
@@ -511,13 +362,14 @@ fun ServiceProviderCard(
     onBookClick: (ServiceSearchResult) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("service_card_${result.provider.id}"),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.5.dp,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -527,7 +379,8 @@ fun ServiceProviderCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
@@ -554,7 +407,7 @@ fun ServiceProviderCard(
                 }
                 Text(
                     text = "BZ$${result.provider.hourlyRateBzd.roundToInt()}/hr",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = TabularPriceStyle,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -564,13 +417,12 @@ fun ServiceProviderCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = "${"%.1f".format(result.distanceMiles)} mi • ${result.geohash}",
+                        text = "${"%.1f".format(result.distanceMiles)} mi away",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -580,14 +432,14 @@ fun ServiceProviderCard(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "Works Weekends",
+                            text = "Weekends Available",
                             style = MaterialTheme.typography.labelSmall,
                             color = ReefSuccess,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
-                result.provider.certifications.forEach { cert ->
+                result.provider.certifications.take(2).forEach { cert ->
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = RoundedCornerShape(8.dp)
@@ -613,7 +465,8 @@ fun ServiceProviderCard(
                 )
                 OutlinedButton(
                     onClick = { onBookClick(result) },
-                    shape = RoundedCornerShape(10.dp)
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Request Quote")
                 }
@@ -645,14 +498,17 @@ fun TagFilterModalSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Smart Craving & Dietary Filters", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = onClearAll) {
+                Text("Filters & Distance", style = MaterialTheme.typography.headlineSmall)
+                TextButton(
+                    onClick = onClearAll,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
                     Text("Reset")
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Proximity Radius: $radiusMiles miles (Geohash Filtered)",
+                text = "Search radius: $radiusMiles miles",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -694,10 +550,12 @@ fun TagFilterModalSheet(
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Apply Filters")
+                Text("Show Matching Dishes")
             }
         }
     }
@@ -709,6 +567,7 @@ fun LocationSelectorSheet(
     currentZone: BelizeZone,
     customAddress: String,
     isGpsActive: Boolean,
+    locationPermissionDenied: Boolean,
     onRequestGps: () -> Unit,
     onSelectZone: (String, String) -> Unit,
     onDismiss: () -> Unit
@@ -741,13 +600,41 @@ fun LocationSelectorSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp)
         ) {
-            Text("Belize District, Town & GPS", style = MaterialTheme.typography.headlineSmall)
+            Text("Choose Your Area", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = "Lock live device GPS or filter by Belize District, City, or Town (e.g., Punta Gorda Town).",
+                text = "Approximate location helps estimate delivery times. You can always select any Belize town manually.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
+
+            if (locationPermissionDenied) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Location permission is turned off. Select your Belize town below, or tap Use My Approximate Location to try again.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
 
             Button(
                 onClick = {
@@ -756,20 +643,21 @@ fun LocationSelectorSheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
                     .testTag("use_gps_button"),
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Icon(Icons.Filled.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (isGpsActive) "Refresh Live GPS Location" else "Use Current GPS Location")
+                Text(if (isGpsActive) "Refresh My Approximate Location" else "Use My Approximate Location")
             }
 
             Spacer(Modifier.height(14.dp))
             OutlinedTextField(
                 value = zoneQuery,
                 onValueChange = { zoneQuery = it },
-                label = { Text("Search District, Town, or City") },
-                placeholder = { Text("e.g., Punta Gorda, Toledo, Dangriga, Belmopan") },
+                label = { Text("Search Town or District") },
+                placeholder = { Text("e.g., Punta Gorda, Dangriga, Belmopan") },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -779,13 +667,13 @@ fun LocationSelectorSheet(
             OutlinedTextField(
                 value = addressInput,
                 onValueChange = { addressInput = it },
-                label = { Text("Manual street, landmark, or postal zone") },
-                placeholder = { Text("e.g., Front Street, Punta Gorda Town") },
+                label = { Text("Delivery Street or Landmark (Optional)") },
+                placeholder = { Text("e.g., Front Street, Punta Gorda") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
-            Text("Filter by Belize District", style = MaterialTheme.typography.titleSmall)
+            Text("Belize Districts", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(6.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -805,7 +693,7 @@ fun LocationSelectorSheet(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text("Select Belize City, Town & Zone (${filteredZones.size})", style = MaterialTheme.typography.titleSmall)
+            Text("Towns & Neighborhoods (${filteredZones.size})", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(6.dp))
 
             filteredZones.forEach { zone ->
@@ -813,6 +701,7 @@ fun LocationSelectorSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             onSelectZone(zone.id, addressInput)
@@ -864,9 +753,8 @@ fun VoiceSearchModalSheet(
         "Conch fritters near me",
         "Something crunchy and spicy",
         "Vegan stew in Belize City",
-        "Find me fry jacks near me",
-        "Gluten-free desserts",
-        "Find a plumber who works weekends"
+        "Fry jacks near me",
+        "Punta Gorda seafood"
     )
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -880,22 +768,22 @@ fun VoiceSearchModalSheet(
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer,
                 shape = CircleShape,
-                modifier = Modifier.size(64.dp)
+                modifier = Modifier.size(60.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Filled.Mic,
                         contentDescription = "Voice search microphone",
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text("Voice & Natural Language Search", style = MaterialTheme.typography.headlineSmall)
+            Text("Voice Search", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Speak in English, Kriol, or Spanish — or tap a sample craving below.",
+                text = "Speak your craving in English, Kriol, or Spanish — or pick a quick example.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -905,7 +793,7 @@ fun VoiceSearchModalSheet(
                 onClick = {
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, "What are you craving in Belize?")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "What are you craving?")
                     }
                     try {
                         speechLauncher.launch(intent)
@@ -914,17 +802,19 @@ fun VoiceSearchModalSheet(
                         onDismiss()
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Speak Craving Now")
+                Text("Start Speaking")
             }
 
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Quick Voice Demo Phrases",
+                text = "Try Saying",
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.align(Alignment.Start)
             )
@@ -948,7 +838,7 @@ fun VoiceSearchModalSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun OrderCheckoutSheet(
     mealResult: MealSearchResult,
@@ -971,7 +861,7 @@ fun OrderCheckoutSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Checkout • Belize Banking", style = MaterialTheme.typography.headlineSmall)
+                Text("Dish Details & Order", style = MaterialTheme.typography.headlineSmall)
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Filled.Close, contentDescription = "Close checkout")
                 }
@@ -982,36 +872,88 @@ fun OrderCheckoutSheet(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(mealResult.meal.title, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = "${mealResult.vendor.name} • ${fulfillmentMode.label} (~${mealResult.estimatedMinutes} min)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Column {
+                    Image(
+                        painter = painterResource(id = mealResult.meal.imageRes),
+                        contentDescription = mealResult.meal.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(148.dp)
                     )
-                    mealResult.meal.graceKennedyProductTag?.let { tag ->
-                        Spacer(Modifier.height(6.dp))
-                        SponsoredProductTag(label = tag)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    HorizontalDivider()
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Total (BZD)", style = MaterialTheme.typography.titleSmall)
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(mealResult.meal.title, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "BZ$${"%.2f".format(mealResult.meal.priceBzd)}",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "${mealResult.vendor.name} • ${mealResult.vendor.townOrCity}, ${mealResult.vendor.district.removeSuffix(" District")}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Text(
+                            text = "${fulfillmentMode.label} • ~${mealResult.estimatedMinutes} min • ${"%.1f".format(mealResult.distanceMiles)} mi • ★ ${mealResult.vendor.rating} (${mealResult.vendor.reviewCount})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = mealResult.meal.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        mealResult.meal.graceKennedyProductTag?.let { tag ->
+                            Spacer(Modifier.height(8.dp))
+                            SponsoredProductTag(label = tag)
+                        }
+                        if (mealResult.meal.tags.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                mealResult.meal.tags.take(4).forEach { tag ->
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = tag.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        mealResult.vendor.socialPromoHandle?.let { handle ->
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Vendor updates: $handle",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider()
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Total (BZD)", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "BZ$${"%.2f".format(mealResult.meal.priceBzd)}",
+                                style = TabularPriceStyle.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
 
             Spacer(Modifier.height(16.dp))
-            Text("Select Belize Payment Method", style = MaterialTheme.typography.titleSmall)
+            Text("Payment Method", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
 
             BelizeBankMethod.entries.forEach { method ->
@@ -1019,6 +961,7 @@ fun OrderCheckoutSheet(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                         .padding(vertical = 4.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { selectedBank = method },
@@ -1053,11 +996,12 @@ fun OrderCheckoutSheet(
                 onClick = { onConfirmOrder(selectedBank) },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
                     .testTag("confirm_order_button"),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("Pay BZ$${"%.2f".format(mealResult.meal.priceBzd)} & Place Order")
+                Text("Place Order • BZ$${"%.2f".format(mealResult.meal.priceBzd)}")
             }
         }
     }

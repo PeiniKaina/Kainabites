@@ -11,8 +11,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,10 +30,12 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -114,14 +119,11 @@ fun KainaBitesApp() {
                 if (location != null) {
                     viewModel.applyGpsLocation(location.latitude, location.longitude)
                 } else {
-                    // Fallback gracefully to Belize City Harbour center if emulator has no cached GPS fix
-                    viewModel.applyGpsLocation(17.4940, -88.1845)
+                    viewModel.onGpsFixUnavailable()
                 }
             }
             .addOnFailureListener {
-                scope.launch {
-                    snackbarHostState.showSnackbar("GPS unavailable — using Belize City zone coordinates.")
-                }
+                viewModel.onGpsFixUnavailable()
             }
     }
 
@@ -131,9 +133,7 @@ fun KainaBitesApp() {
         if (granted) {
             fetchCoarseLocation()
         } else {
-            scope.launch {
-                snackbarHostState.showSnackbar("Location denied — select your Belize zone manually.")
-            }
+            viewModel.onLocationPermissionDenied()
         }
     }
 
@@ -172,21 +172,34 @@ fun KainaBitesApp() {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
                 if (!useNavigationRail) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                        AppTab.entries.forEach { tab ->
-                            val selected = uiState.activeTab == tab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { viewModel.selectTab(tab) },
-                                modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
-                                icon = {
-                                    Icon(
-                                        imageVector = tabIcon(tab, selected),
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = { Text(tab.label, maxLines = 1) }
-                            )
+                    Column {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            tonalElevation = 0.dp
+                        ) {
+                            AppTab.entries.forEach { tab ->
+                                val selected = uiState.activeTab == tab
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { viewModel.selectTab(tab) },
+                                    modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    icon = {
+                                        Icon(
+                                            imageVector = tabIcon(tab, selected),
+                                            contentDescription = tab.label
+                                        )
+                                    },
+                                    label = { Text(tab.label, maxLines = 1) }
+                                )
+                            }
                         }
                     }
                 }
@@ -218,59 +231,65 @@ fun KainaBitesApp() {
                 }
 
                 Box(modifier = Modifier.weight(1f)) {
-                    when (uiState.activeTab) {
-                        AppTab.DISCOVER -> DiscoverScreen(
-                            uiState = uiState,
-                            onQueryChange = viewModel::updateSearchQuery,
-                            onToggleTag = viewModel::toggleTag,
-                            onClearFilters = viewModel::clearFilters,
-                            onToggleClosestMatch = viewModel::toggleClosestMatch,
-                            onSetFulfillment = viewModel::setFulfillmentMode,
-                            onSetRadius = viewModel::setRadiusMiles,
-                            onSetDomain = viewModel::setDomain,
-                            onRequestGps = requestLocation,
-                            onSelectZone = viewModel::selectZone,
-                            onNavigateTab = viewModel::selectTab,
-                            onOpenSupplierHub = viewModel::openSupplierLanding,
-                            onOpenMenuUpload = viewModel::openMenuUploadLanding,
-                            onAskAiDirectly = { viewModel.askAiWhatToEat() },
-                            onOrderMeal = viewModel::openOrderSheet,
-                            onBookService = { service ->
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        "Quote request prepared for ${service.provider.name} (~${service.provider.responseMinutes} min)"
-                                    )
+                    Crossfade(
+                        targetState = uiState.activeTab,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "tab_crossfade"
+                    ) { tab ->
+                        when (tab) {
+                            AppTab.DISCOVER -> DiscoverScreen(
+                                uiState = uiState,
+                                onQueryChange = viewModel::updateSearchQuery,
+                                onToggleTag = viewModel::toggleTag,
+                                onClearFilters = viewModel::clearFilters,
+                                onToggleClosestMatch = viewModel::toggleClosestMatch,
+                                onSetFulfillment = viewModel::setFulfillmentMode,
+                                onSetRadius = viewModel::setRadiusMiles,
+                                onSetDomain = viewModel::setDomain,
+                                onRequestGps = requestLocation,
+                                onSelectZone = viewModel::selectZone,
+                                onNavigateTab = viewModel::selectTab,
+                                onOpenSupplierHub = viewModel::openSupplierLanding,
+                                onOpenMenuUpload = viewModel::openMenuUploadLanding,
+                                onAskAiDirectly = { viewModel.askAiWhatToEat() },
+                                onOrderMeal = viewModel::openOrderSheet,
+                                onBookService = { service ->
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            "Quote request prepared for ${service.provider.name} (~${service.provider.responseMinutes} min)"
+                                        )
+                                    }
                                 }
-                            }
-                        )
-                        AppTab.MAP -> MapDiscoveryScreen(
-                            uiState = uiState,
-                            onToggleClosestMatch = viewModel::toggleClosestMatch,
-                            onSetRadius = viewModel::setRadiusMiles,
-                            onSetFulfillment = viewModel::setFulfillmentMode,
-                            onSelectVendor = viewModel::selectMapVendor,
-                            onRequestGps = requestLocation,
-                            onOrderMeal = viewModel::openOrderSheet
-                        )
-                        AppTab.ASK_AI -> AiAssistantScreen(
-                            uiState = uiState,
-                            onAskAi = viewModel::askAiWhatToEat,
-                            onUpdateDietary = viewModel::updateDietaryPreferences,
-                            onOrderMeal = viewModel::openOrderSheet
-                        )
-                        AppTab.PLATFORM -> PlatformHubScreen(
-                            uiState = uiState,
-                            onSelectSection = viewModel::selectPlatformSection,
-                            onUpdateAvailability = viewModel::updateMealAvailability,
-                            onSelectVendorDate = viewModel::setVendorDate,
-                            onPublishDailyMenuText = { vendorId, text ->
-                                viewModel.publishDailyMenuText(vendorId, text)
-                            },
-                            onImportDailyMenuUrl = viewModel::importDailyMenuFromWebUrl,
-                            onSubmitFreeSupplierProduct = viewModel::submitFreeSupplierProduct,
-                            onUpgradeSupplierPlan = viewModel::upgradeSupplierPlan,
-                            onSelectWhatsAppLang = viewModel::setWhatsAppLanguage
-                        )
+                            )
+                            AppTab.MAP -> MapDiscoveryScreen(
+                                uiState = uiState,
+                                onToggleClosestMatch = viewModel::toggleClosestMatch,
+                                onSetRadius = viewModel::setRadiusMiles,
+                                onSetFulfillment = viewModel::setFulfillmentMode,
+                                onSelectVendor = viewModel::selectMapVendor,
+                                onRequestGps = requestLocation,
+                                onOrderMeal = viewModel::openOrderSheet
+                            )
+                            AppTab.ASK_AI -> AiAssistantScreen(
+                                uiState = uiState,
+                                onAskAi = viewModel::askAiWhatToEat,
+                                onUpdateDietary = viewModel::updateDietaryPreferences,
+                                onOrderMeal = viewModel::openOrderSheet
+                            )
+                            AppTab.PLATFORM -> PlatformHubScreen(
+                                uiState = uiState,
+                                onSelectSection = viewModel::selectPlatformSection,
+                                onUpdateAvailability = viewModel::updateMealAvailability,
+                                onSelectVendorDate = viewModel::setVendorDate,
+                                onPublishDailyMenuText = { vendorId, text ->
+                                    viewModel.publishDailyMenuText(vendorId, text)
+                                },
+                                onImportDailyMenuUrl = viewModel::importDailyMenuFromWebUrl,
+                                onSubmitFreeSupplierProduct = viewModel::submitFreeSupplierProduct,
+                                onUpgradeSupplierPlan = viewModel::upgradeSupplierPlan,
+                                onSelectWhatsAppLang = viewModel::setWhatsAppLanguage
+                            )
+                        }
                     }
                 }
             }
