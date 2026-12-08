@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
@@ -99,6 +100,8 @@ fun DiscoverScreen(
     onQueryChange: (String) -> Unit,
     onSubmitSearch: (String) -> Unit,
     onToggleTag: (MealTag) -> Unit,
+    onToggleOpenNow: () -> Unit,
+    onSetMaxPriceBzd: (Double?) -> Unit,
     onToggleSearchAllBelize: () -> Unit,
     onToggleFavoritesOnly: () -> Unit,
     onToggleFavoriteMeal: (String) -> Unit,
@@ -141,11 +144,15 @@ fun DiscoverScreen(
 
     val isDefaultBrowse = uiState.searchQuery.isBlank() &&
         uiState.selectedTags.isEmpty() &&
+        !uiState.openNowOnly &&
+        uiState.maxPriceBzd == null &&
         !uiState.favoritesOnly &&
         !uiState.searchAllBelize &&
         uiState.domain == DiscoveryDomain.FOOD
 
     val hasActiveFilters = uiState.selectedTags.isNotEmpty() ||
+        uiState.openNowOnly ||
+        uiState.maxPriceBzd != null ||
         uiState.searchQuery.isNotBlank() ||
         uiState.closestMatchMode ||
         uiState.searchAllBelize ||
@@ -450,8 +457,11 @@ fun DiscoverScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 item {
+                    val activeFilterCount = uiState.selectedTags.size +
+                        (if (uiState.openNowOnly) 1 else 0) +
+                        (if (uiState.maxPriceBzd != null) 1 else 0)
                     FilterChip(
-                        selected = uiState.selectedTags.isNotEmpty(),
+                        selected = activeFilterCount > 0,
                         onClick = { showFiltersSheet = true },
                         modifier = Modifier.testTag("all_filters_button"),
                         shape = RoundedCornerShape(999.dp),
@@ -460,10 +470,41 @@ fun DiscoverScreen(
                         },
                         label = {
                             Text(
-                                text = if (uiState.selectedTags.isEmpty()) "Filters" else "Filters (${uiState.selectedTags.size})",
+                                text = if (activeFilterCount == 0) "Filters" else "Filters ($activeFilterCount)",
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
+                    )
+                }
+
+                item {
+                    FilterChip(
+                        selected = uiState.openNowOnly,
+                        onClick = onToggleOpenNow,
+                        modifier = Modifier.testTag("open_now_chip"),
+                        shape = RoundedCornerShape(999.dp),
+                        leadingIcon = {
+                            Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(15.dp))
+                        },
+                        label = { Text("Open Now") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+
+                item {
+                    FilterChip(
+                        selected = uiState.maxPriceBzd == 15.0,
+                        onClick = { onSetMaxPriceBzd(if (uiState.maxPriceBzd == 15.0) null else 15.0) },
+                        modifier = Modifier.testTag("under_15_chip"),
+                        shape = RoundedCornerShape(999.dp),
+                        label = { Text("Under BZ$15") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     )
                 }
 
@@ -957,8 +998,12 @@ fun DiscoverScreen(
         TagFilterModalSheet(
             selectedTags = uiState.selectedTags,
             radiusMiles = uiState.radiusMiles,
+            openNowOnly = uiState.openNowOnly,
+            maxPriceBzd = uiState.maxPriceBzd,
             onToggleTag = onToggleTag,
             onRadiusChange = onSetRadius,
+            onToggleOpenNow = onToggleOpenNow,
+            onSetMaxPriceBzd = onSetMaxPriceBzd,
             onClearAll = onClearFilters,
             onDismiss = { showFiltersSheet = false }
         )

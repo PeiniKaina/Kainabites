@@ -170,7 +170,10 @@ object SmartDiscoveryEngine {
         vendorsById: Map<String, Vendor>,
         availabilityMap: Map<String, Pair<AvailabilityStatus, Boolean>>,
         preferences: UserPreferencesEntity?,
-        searchAllBelize: Boolean = false
+        searchAllBelize: Boolean = false,
+        openNowOnly: Boolean = false,
+        maxPriceBzd: Double? = null,
+        currentHour24: Int = 12
     ): List<MealSearchResult> {
         val outcome = searchMealsWithRecovery(
             query = query,
@@ -184,7 +187,10 @@ object SmartDiscoveryEngine {
             vendorsById = vendorsById,
             availabilityMap = availabilityMap,
             preferences = preferences,
-            searchAllBelize = searchAllBelize
+            searchAllBelize = searchAllBelize,
+            openNowOnly = openNowOnly,
+            maxPriceBzd = maxPriceBzd,
+            currentHour24 = currentHour24
         )
         return outcome.localMatches
     }
@@ -201,7 +207,10 @@ object SmartDiscoveryEngine {
         vendorsById: Map<String, Vendor>,
         availabilityMap: Map<String, Pair<AvailabilityStatus, Boolean>>,
         preferences: UserPreferencesEntity?,
-        searchAllBelize: Boolean = false
+        searchAllBelize: Boolean = false,
+        openNowOnly: Boolean = false,
+        maxPriceBzd: Double? = null,
+        currentHour24: Int = 12
     ): MealSearchOutcome {
         val cleanQuery = normalizeQuery(query)
         val expandedTokens = expandQueryTokens(cleanQuery)
@@ -223,7 +232,7 @@ object SmartDiscoveryEngine {
             }
             if (cleanQuery.isNotBlank() && textScore <= 0) continue
 
-            // Track dishes that matched the user's text query but were hidden by availability/dietary rules
+            val isOpenNow = vendor.isOpenAtHour(currentHour24)
             val soldOut = effectiveAvail == AvailabilityStatus.SOLD_OUT
             val blockedByFulfillment =
                 (fulfillmentMode == FulfillmentMode.DELIVERY && !vendor.supportsDelivery) ||
@@ -232,8 +241,10 @@ object SmartDiscoveryEngine {
                 (preferences?.dislikesPork == true && meal.containsPork) ||
                     (preferences?.veganOnly == true && MealTag.VEGAN !in meal.tags) ||
                     (preferences?.glutenFreeOnly == true && MealTag.GLUTEN_FREE !in meal.tags)
+            val blockedByOpenNow = openNowOnly && !isOpenNow
+            val blockedByPrice = maxPriceBzd != null && meal.priceBzd > maxPriceBzd
 
-            if (soldOut || blockedByFulfillment || blockedByDietary) {
+            if (soldOut || blockedByFulfillment || blockedByDietary || blockedByOpenNow || blockedByPrice) {
                 if (cleanQuery.isNotBlank() && textScore > 0) {
                     hiddenByDietaryOrSoldOut++
                 }
@@ -244,6 +255,7 @@ object SmartDiscoveryEngine {
             if (selectedTags.isNotEmpty() && !selectedTags.all { it in meal.tags }) continue
 
             val dist = distanceMiles(userLat, userLng, vendor.latitude, vendor.longitude)
+            val walkingMins = kotlin.math.round(dist * 20.0).toInt().coerceAtLeast(2)
             val reasons = mutableListOf<String>()
             var score = 55 + textScore
 
@@ -258,7 +270,7 @@ object SmartDiscoveryEngine {
 
             if (preferences?.prefersSeafood == true && meal.isSeafood) {
                 score += 12
-                reasons.add("Seafood preference")
+                reasons.add("Seafood pick")
             }
             if (preferences?.lovesSpicy == true && MealTag.SPICY in meal.tags) {
                 score += 8
@@ -267,10 +279,15 @@ object SmartDiscoveryEngine {
                 score += 8
                 reasons.add("Today's Special")
             }
+            if (isOpenNow) {
+                score += 4
+            }
 
             val proximityBoost = ((10.0 - dist.coerceAtMost(10.0)) * 3.0).toInt()
             score += proximityBoost
-            if (dist <= 2.5) {
+            if (dist <= 1.2) {
+                reasons.add("$walkingMins min walk")
+            } else if (dist <= 3.0) {
                 reasons.add("${"%.1f".format(dist)} mi away")
             }
 
@@ -289,7 +306,9 @@ object SmartDiscoveryEngine {
                 estimatedMinutes = eta,
                 geohash = encodeGeohash(vendor.latitude, vendor.longitude),
                 matchScore = score.coerceIn(60, 99),
-                matchReasons = reasons.distinct().take(3)
+                matchReasons = reasons.distinct().take(3),
+                walkingMinutes = walkingMins,
+                isOpenNow = isOpenNow
             )
 
             val withinRadius = dist <= radiusMiles.toDouble()
@@ -313,7 +332,7 @@ object SmartDiscoveryEngine {
         }
 
         val sortedLocal = sortResults(localResults)
-        val sortedFallback = if (sortedLocal.isEmpty() && (cleanQuery.isNotBlank() || selectedTags.isNotEmpty())) {
+        val sortedFallback = if (sortedLocal.isEmpty() && (cleanQuery.isNotBlank() || selectedTags.isNotEmpty() || openNowOnly || maxPriceBzd != null)) {
             sortResults(nationwideFallback)
         } else {
             emptyList()

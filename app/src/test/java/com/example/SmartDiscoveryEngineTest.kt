@@ -321,4 +321,81 @@ class SmartDiscoveryEngineTest {
         val converted = DailyMenuParser.toMealItem(parsed[0])
         assertTrue(converted.isSeafood)
     }
+
+    @Test
+    fun openNowBudgetAndWalkingMinutesFiltersWorkAccurately() {
+        val orangeWalkZone = SeedCatalog.zones.first { it.id == "orange_walk_town" }
+        // At 6 AM, Sugar City Morning Tacos (6 AM - 2 PM) is open; at 8 PM (20), it is closed
+        val morningResults = SmartDiscoveryEngine.searchMeals(
+            query = "",
+            selectedTags = emptySet(),
+            fulfillmentMode = FulfillmentMode.DELIVERY,
+            radiusMiles = 10,
+            closestMatchMode = false,
+            userLat = orangeWalkZone.latitude,
+            userLng = orangeWalkZone.longitude,
+            meals = SeedCatalog.meals,
+            vendorsById = vendorsById,
+            availabilityMap = emptyMap(),
+            preferences = null,
+            openNowOnly = true,
+            currentHour24 = 7
+        )
+        assertTrue(morningResults.any { it.vendor.id == "v_orange_walk_tacos" && it.isOpenNow && it.walkingMinutes >= 2 })
+
+        val nightResults = SmartDiscoveryEngine.searchMeals(
+            query = "",
+            selectedTags = emptySet(),
+            fulfillmentMode = FulfillmentMode.DELIVERY,
+            radiusMiles = 10,
+            closestMatchMode = false,
+            userLat = orangeWalkZone.latitude,
+            userLng = orangeWalkZone.longitude,
+            meals = SeedCatalog.meals,
+            vendorsById = vendorsById,
+            availabilityMap = emptyMap(),
+            preferences = null,
+            openNowOnly = true,
+            currentHour24 = 20
+        )
+        assertFalse(nightResults.any { it.vendor.id == "v_orange_walk_tacos" })
+
+        val bzZone = SeedCatalog.zones.first()
+        val under15Outcome = SmartDiscoveryEngine.searchMealsWithRecovery(
+            query = "",
+            selectedTags = emptySet(),
+            fulfillmentMode = FulfillmentMode.DELIVERY,
+            radiusMiles = 10,
+            closestMatchMode = false,
+            userLat = bzZone.latitude,
+            userLng = bzZone.longitude,
+            meals = SeedCatalog.meals,
+            vendorsById = vendorsById,
+            availabilityMap = emptyMap(),
+            preferences = null,
+            maxPriceBzd = 15.0,
+            currentHour24 = 12
+        )
+        assertTrue(under15Outcome.localMatches.isNotEmpty())
+        assertTrue(under15Outcome.localMatches.all { it.meal.priceBzd <= 15.0 })
+
+        val hudutUnder15Outcome = SmartDiscoveryEngine.searchMealsWithRecovery(
+            query = "hudut",
+            selectedTags = emptySet(),
+            fulfillmentMode = FulfillmentMode.DELIVERY,
+            radiusMiles = 10,
+            closestMatchMode = false,
+            userLat = bzZone.latitude,
+            userLng = bzZone.longitude,
+            meals = SeedCatalog.meals,
+            vendorsById = vendorsById,
+            availabilityMap = emptyMap(),
+            preferences = null,
+            maxPriceBzd = 15.0,
+            currentHour24 = 12
+        )
+        assertFalse(hudutUnder15Outcome.localMatches.any { it.meal.id == "m_hudut" })
+        assertTrue(hudutUnder15Outcome.localMatches.all { it.meal.priceBzd <= 15.0 })
+        assertTrue(hudutUnder15Outcome.filteredOutByDietaryOrSoldOut >= 1)
+    }
 }

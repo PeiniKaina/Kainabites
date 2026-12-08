@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Link
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.SeedCatalog
+import com.example.data.local.ListingReportEntity
 import com.example.data.local.OrderHistoryEntity
 import com.example.data.local.SupplierProductEntity
 import com.example.data.model.AvailabilityStatus
@@ -109,6 +111,7 @@ fun PlatformHubScreen(
     onUpgradeSupplierPlan: (productId: Long, tier: SupplierPlanTier) -> Unit,
     onRequestSupplierQuote: (SupplierProductEntity) -> Unit,
     onAdvanceOrderStatus: (OrderHistoryEntity) -> Unit,
+    onResolveListingReport: (ListingReportEntity) -> Unit,
     onSelectWhatsAppLang: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1141,6 +1144,91 @@ fun PlatformHubScreen(
                     }
 
                     item {
+                        Spacer(Modifier.height(4.dp))
+                        val openCount = uiState.listingReports.count { it.status == "OPEN" }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Filled.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                text = "Listing Self-Fix Queue ($openCount open)",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+
+                    if (uiState.listingReports.isEmpty()) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                            ) {
+                                Text(
+                                    text = "No listing issue reports yet. Diners can flag wrong hours, prices, or sold-out dishes right from any dish card.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        items(uiState.listingReports, key = { "rep_${it.id}" }) { report ->
+                            val isResolved = report.status == "RESOLVED"
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                shadowElevation = 1.dp,
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${report.issueType} • ${report.mealTitle}",
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            text = if (report.note.isNotBlank()) "${report.vendorName} • ${report.note}" else report.vendorName,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Surface(
+                                            color = (if (isResolved) ReefSuccess else ReefError).copy(alpha = 0.14f),
+                                            shape = RoundedCornerShape(999.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isResolved) "Fixed" else "Needs Review",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isResolved) ReefSuccess else ReefError,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                    if (!isResolved) {
+                                        Spacer(Modifier.width(8.dp))
+                                        OutlinedButton(
+                                            onClick = { onResolveListingReport(report) },
+                                            modifier = Modifier
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .testTag("resolve_report_${report.id}"),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text("Mark Fixed", style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow
@@ -1151,7 +1239,7 @@ fun PlatformHubScreen(
                                 Text(
                                     text = "• Covers all 6 Belize Districts (Belize, Toledo, Stann Creek, Cayo, Orange Walk, Corozal)\n" +
                                         "• ${uiState.customDailyMealsCount} live uploaded dish(es) synced locally\n" +
-                                        "• Offline storage enabled for preferences, vendor stock, suppliers, and orders",
+                                        "• Offline storage enabled for preferences, vendor stock, suppliers, orders, and self-fix listing reports",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

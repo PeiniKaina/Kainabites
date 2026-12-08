@@ -242,6 +242,8 @@ fun KainaBitesApp() {
                                 onQueryChange = viewModel::updateSearchQuery,
                                 onSubmitSearch = viewModel::submitSearch,
                                 onToggleTag = viewModel::toggleTag,
+                                onToggleOpenNow = viewModel::toggleOpenNow,
+                                onSetMaxPriceBzd = viewModel::setMaxPriceBzd,
                                 onToggleSearchAllBelize = viewModel::toggleSearchAllBelize,
                                 onToggleFavoritesOnly = viewModel::toggleFavoritesOnly,
                                 onToggleFavoriteMeal = viewModel::toggleFavoriteMeal,
@@ -269,6 +271,7 @@ fun KainaBitesApp() {
                             AppTab.MAP -> MapDiscoveryScreen(
                                 uiState = uiState,
                                 onToggleClosestMatch = viewModel::toggleClosestMatch,
+                                onToggleFavoritesOnly = viewModel::toggleFavoritesOnly,
                                 onSetRadius = viewModel::setRadiusMiles,
                                 onSetFulfillment = viewModel::setFulfillmentMode,
                                 onSelectVendor = viewModel::selectMapVendor,
@@ -294,6 +297,7 @@ fun KainaBitesApp() {
                                 onUpgradeSupplierPlan = viewModel::upgradeSupplierPlan,
                                 onRequestSupplierQuote = viewModel::requestSupplierQuote,
                                 onAdvanceOrderStatus = viewModel::advanceOrderStatus,
+                                onResolveListingReport = viewModel::resolveListingReport,
                                 onSelectWhatsAppLang = viewModel::setWhatsAppLanguage
                             )
                         }
@@ -309,6 +313,9 @@ fun KainaBitesApp() {
             fulfillmentMode = uiState.fulfillmentMode,
             isFavorite = mealResult.meal.id in uiState.favoriteMealIds,
             onToggleFavorite = { viewModel.toggleFavoriteMeal(mealResult.meal.id) },
+            onReportIssue = { issueType, note ->
+                viewModel.reportListingIssue(mealResult, issueType, note)
+            },
             onConfirmOrder = { method, qty -> viewModel.submitOrder(mealResult, method, qty) },
             onDismiss = { viewModel.openOrderSheet(null) }
         )

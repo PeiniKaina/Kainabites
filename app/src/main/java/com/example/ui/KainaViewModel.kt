@@ -8,6 +8,8 @@ import com.example.data.SeedCatalog
 import com.example.data.ai.AiDiscoveryContext
 import com.example.data.ai.AiRecommendationResult
 import com.example.data.ai.AiRepository
+import com.example.data.local.CustomDailyMealEntity
+import com.example.data.local.ListingReportEntity
 import com.example.data.local.OrderHistoryEntity
 import com.example.data.local.SupplierProductEntity
 import com.example.data.local.UserPreferencesEntity
@@ -27,6 +29,7 @@ import com.example.domain.ServiceSearchResult
 import com.example.domain.SmartDiscoveryEngine
 import com.example.domain.SupplierSearchResult
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -38,6 +41,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 enum class AppTab(val label: String) {
     DISCOVER("Discover"),
@@ -65,6 +69,8 @@ data class SearchParams(
     val selectedTags: Set<MealTag> = emptySet(),
     val closestMatchMode: Boolean = false,
     val searchAllBelize: Boolean = false,
+    val openNowOnly: Boolean = false,
+    val maxPriceBzd: Double? = null,
     val favoritesOnly: Boolean = false,
     val showAutocomplete: Boolean = false,
     val domain: DiscoveryDomain = DiscoveryDomain.FOOD,
@@ -85,6 +91,8 @@ data class KainaUiState(
     val selectedTags: Set<MealTag> = emptySet(),
     val closestMatchMode: Boolean = false,
     val searchAllBelize: Boolean = false,
+    val openNowOnly: Boolean = false,
+    val maxPriceBzd: Double? = null,
     val favoritesOnly: Boolean = false,
     val fulfillmentMode: FulfillmentMode = FulfillmentMode.DELIVERY,
     val radiusMiles: Int = 6,
@@ -109,6 +117,7 @@ data class KainaUiState(
     val supplierSearchResults: List<SupplierSearchResult> = emptyList(),
     val autocompleteSuggestions: List<String> = emptyList(),
     val favoriteMealIds: Set<String> = emptySet(),
+    val listingReports: List<ListingReportEntity> = emptyList(),
     val preferences: UserPreferencesEntity = KainaRepository.defaultPreferences(),
     val orderHistory: List<OrderHistoryEntity> = emptyList(),
     val supplierProducts: List<SupplierProductEntity> = emptyList(),
@@ -144,8 +153,9 @@ class KainaViewModel(
     private data class RepoExtras(
         val orders: List<OrderHistoryEntity>,
         val suppliers: List<SupplierProductEntity>,
-        val customMeals: List<com.example.data.local.CustomDailyMealEntity>,
-        val favoriteIds: Set<String>
+        val customMeals: List<CustomDailyMealEntity>,
+        val favoriteIds: Set<String>,
+        val reports: List<ListingReportEntity>
     )
 
     val uiState: StateFlow<KainaUiState> = combine(
@@ -156,9 +166,10 @@ class KainaViewModel(
             repository.observeOrderHistory(),
             repository.observeSupplierProducts(),
             repository.observeCustomDailyMeals(),
-            repository.observeFavoriteMealIds()
-        ) { orders, suppliers, customMeals, favIds ->
-            RepoExtras(orders, suppliers, customMeals, favIds)
+            repository.observeFavoriteMealIds(),
+            repository.observeListingReports()
+        ) { orders, suppliers, customMeals, favIds, reports ->
+            RepoExtras(orders, suppliers, customMeals, favIds, reports)
         },
         combine(aiStateFlow, activeOrderMealFlow, toastFlow) { ai, orderMeal, toast ->
             Triple(ai, orderMeal, toast)
@@ -168,6 +179,7 @@ class KainaViewModel(
         val suppliers = dataExtras.suppliers
         val customMealEntities = dataExtras.customMeals
         val favoriteIds = dataExtras.favoriteIds
+        val reports = dataExtras.reports
 
         val combinedMeals = (customMealEntities.map { DailyMenuParser.toMealItem(it) } + SeedCatalog.meals)
             .distinctBy { it.id }
@@ -178,6 +190,8 @@ class KainaViewModel(
         val fulfillment = enumValues<FulfillmentMode>()
             .firstOrNull { it.name == prefs.fulfillmentMode }
             ?: FulfillmentMode.DELIVERY
+
+        val currentHour24 = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 
         val effectiveDomain = if (SmartDiscoveryEngine.isServiceIntent(params.query)) {
             DiscoveryDomain.SERVICES
@@ -197,7 +211,10 @@ class KainaViewModel(
             vendorsById = vendorsById,
             availabilityMap = availability,
             preferences = prefs,
-            searchAllBelize = params.searchAllBelize
+            searchAllBelize = params.searchAllBelize,
+            openNowOnly = params.openNowOnly,
+            maxPriceBzd = params.maxPriceBzd,
+            currentHour24 = currentHour24
         )
 
         val mealResults = if (params.favoritesOnly) {
@@ -225,7 +242,9 @@ class KainaViewModel(
                 estimatedMinutes = vendor.baseDeliveryMinutes + (dist * 3).toInt(),
                 geohash = SmartDiscoveryEngine.encodeGeohash(vendor.latitude, vendor.longitude),
                 matchScore = meal.popularityScore,
-                matchReasons = emptyList()
+                matchReasons = emptyList(),
+                walkingMinutes = (dist * 20.0).roundToInt().coerceAtLeast(2),
+                isOpenNow = vendor.isOpenAtHour(currentHour24)
             )
         }
 
@@ -253,6 +272,8 @@ class KainaViewModel(
             selectedTags = params.selectedTags,
             closestMatchMode = params.closestMatchMode,
             searchAllBelize = params.searchAllBelize,
+            openNowOnly = params.openNowOnly,
+            maxPriceBzd = params.maxPriceBzd,
             favoritesOnly = params.favoritesOnly,
             fulfillmentMode = fulfillment,
             radiusMiles = prefs.radiusMiles,
@@ -274,6 +295,7 @@ class KainaViewModel(
             supplierSearchResults = supplierResults,
             autocompleteSuggestions = suggestions,
             favoriteMealIds = favoriteIds,
+            listingReports = reports,
             preferences = prefs,
             orderHistory = orders,
             supplierProducts = suppliers,
@@ -347,6 +369,14 @@ class KainaViewModel(
         paramsFlow.update { it.copy(searchAllBelize = !it.searchAllBelize, domain = DiscoveryDomain.FOOD) }
     }
 
+    fun toggleOpenNow() {
+        paramsFlow.update { it.copy(openNowOnly = !it.openNowOnly, domain = DiscoveryDomain.FOOD) }
+    }
+
+    fun setMaxPriceBzd(maxPrice: Double?) {
+        paramsFlow.update { it.copy(maxPriceBzd = maxPrice, domain = DiscoveryDomain.FOOD) }
+    }
+
     fun toggleFavoritesOnly() {
         paramsFlow.update { it.copy(favoritesOnly = !it.favoritesOnly, domain = DiscoveryDomain.FOOD) }
     }
@@ -355,7 +385,7 @@ class KainaViewModel(
         val currentlyFav = mealId in uiState.value.favoriteMealIds
         viewModelScope.launch {
             repository.toggleFavorite(mealId, currentlyFav)
-            toastFlow.value = if (currentlyFav) "Removed from saved cravings" else "Saved to your Favorites"
+            toastFlow.value = if (currentlyFav) "Removed from saved spots" else "Saved to your Favorites"
         }
     }
 
@@ -377,6 +407,8 @@ class KainaViewModel(
                 selectedTags = emptySet(),
                 closestMatchMode = false,
                 searchAllBelize = false,
+                openNowOnly = false,
+                maxPriceBzd = null,
                 favoritesOnly = false,
                 showAutocomplete = false,
                 domain = DiscoveryDomain.FOOD
@@ -552,6 +584,42 @@ class KainaViewModel(
         toastFlow.value = "Quote request sent to ${product.supplierName} for ${product.productName} (${product.unitLabel})"
     }
 
+    fun reportListingIssue(
+        mealResult: MealSearchResult,
+        issueType: String,
+        note: String
+    ) {
+        viewModelScope.launch {
+            repository.submitListingReport(
+                mealId = mealResult.meal.id,
+                mealTitle = mealResult.meal.title,
+                vendorName = mealResult.vendor.name,
+                issueType = issueType,
+                note = note
+            )
+            // Self-healing: if a user flags a dish as Sold Out today, immediately hide it from active feeds
+            if (issueType == "Sold Out Today") {
+                repository.setMealAvailability(
+                    mealId = mealResult.meal.id,
+                    status = AvailabilityStatus.SOLD_OUT,
+                    isDailySpecial = mealResult.isDailySpecial,
+                    activeDate = paramsFlow.value.vendorDate
+                )
+                activeOrderMealFlow.value = null
+                toastFlow.value = "Thanks — marked Sold Out and queued for ${mealResult.vendor.name} review"
+            } else {
+                toastFlow.value = "Report logged for ${mealResult.vendor.name} — thanks for keeping listings accurate"
+            }
+        }
+    }
+
+    fun resolveListingReport(report: ListingReportEntity) {
+        viewModelScope.launch {
+            repository.resolveListingReport(report.id)
+            toastFlow.value = "Resolved issue for ${report.mealTitle}"
+        }
+    }
+
     fun setVendorDate(dateString: String) {
         paramsFlow.update { it.copy(vendorDate = dateString) }
     }
@@ -586,7 +654,9 @@ class KainaViewModel(
                             estimatedMinutes = vendor.baseDeliveryMinutes + (dist * 3).toInt(),
                             geohash = SmartDiscoveryEngine.encodeGeohash(vendor.latitude, vendor.longitude),
                             matchScore = meal.popularityScore,
-                            matchReasons = emptyList()
+                            matchReasons = emptyList(),
+                            walkingMinutes = (dist * 20.0).roundToInt().coerceAtLeast(2),
+                            isOpenNow = true
                         )
                     }
                 }

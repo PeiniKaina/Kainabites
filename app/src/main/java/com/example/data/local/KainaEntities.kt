@@ -72,3 +72,15 @@ data class FavoriteMealEntity(
     @PrimaryKey val mealId: String,
     val savedAtMillis: Long
 )
+
+@Entity(tableName = "listing_reports")
+data class ListingReportEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val mealId: String,
+    val mealTitle: String,
+    val vendorName: String,
+    val issueType: String,
+    val note: String,
+    val status: String = "OPEN",
+    val reportedAtMillis: Long
+)

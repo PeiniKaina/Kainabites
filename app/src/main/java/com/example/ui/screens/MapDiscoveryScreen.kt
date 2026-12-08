@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Restaurant
@@ -51,6 +53,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +64,9 @@ import com.example.data.model.FulfillmentMode
 import com.example.data.model.MealSearchResult
 import com.example.ui.KainaUiState
 import com.example.ui.components.SponsoredProductTag
+import com.example.ui.components.launchGoogleMapsDirections
+import com.example.ui.theme.ReefError
+import com.example.ui.theme.ReefSuccess
 import com.example.ui.theme.TabularPriceStyle
 import kotlin.math.roundToInt
 
@@ -68,6 +74,7 @@ import kotlin.math.roundToInt
 fun MapDiscoveryScreen(
     uiState: KainaUiState,
     onToggleClosestMatch: () -> Unit,
+    onToggleFavoritesOnly: () -> Unit,
     onSetRadius: (Int) -> Unit,
     onSetFulfillment: (FulfillmentMode) -> Unit,
     onSelectVendor: (String?) -> Unit,
@@ -75,6 +82,7 @@ fun MapDiscoveryScreen(
     onOrderMeal: (MealSearchResult) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val vendorGroups = remember(uiState.mealResults) {
         uiState.mealResults.groupBy { it.vendor.id }
     }
@@ -150,6 +158,27 @@ fun MapDiscoveryScreen(
                             valueRange = 1f..10f,
                             steps = 8,
                             modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = uiState.favoritesOnly,
+                            onClick = onToggleFavoritesOnly,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 44.dp)
+                                .testTag("map_saved_only_chip"),
+                            shape = RoundedCornerShape(999.dp),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Favorite,
+                                    contentDescription = null,
+                                    tint = if (uiState.favoritesOnly) MaterialTheme.colorScheme.onPrimaryContainer else ReefError,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            },
+                            label = { Text("Saved (${uiState.favoriteMealIds.size})") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                         )
                         FilterChip(
                             selected = uiState.fulfillmentMode == FulfillmentMode.PICKUP_NEARBY,
@@ -407,15 +436,57 @@ fun MapDiscoveryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(selectedResult.vendor.name, style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = selectedResult.vendor.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (selectedResult.vendor.isGraceKennedyPartner) {
+                                    SponsoredProductTag(label = "Partner")
+                                }
+                            }
+                            val walkPrefix = if (selectedResult.distanceMiles <= 1.2) {
+                                "${selectedResult.walkingMinutes} min walk • "
+                            } else {
+                                "${selectedResult.estimatedMinutes} min • "
+                            }
                             Text(
-                                text = "${"%.1f".format(selectedResult.distanceMiles)} mi • ${selectedResult.estimatedMinutes} min • ${selectedResult.vendor.townOrCity}",
+                                text = "$walkPrefix${"%.1f".format(selectedResult.distanceMiles)} mi • ${selectedResult.vendor.hoursLabel}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (selectedResult.isOpenNow) "Open now • ${selectedResult.vendor.townOrCity}" else "Closed right now • ${selectedResult.vendor.townOrCity}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selectedResult.isOpenNow) ReefSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        if (selectedResult.vendor.isGraceKennedyPartner) {
-                            SponsoredProductTag(label = "Partner")
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                launchGoogleMapsDirections(
+                                    context = context,
+                                    vendor = selectedResult.vendor,
+                                    walking = selectedResult.distanceMiles <= 1.2
+                                )
+                            },
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("map_directions_button"),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Filled.Directions, contentDescription = "Start navigation", modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Go", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     Spacer(Modifier.height(10.dp))

@@ -1,9 +1,12 @@
 package com.example.ui.components
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,13 +36,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storefront
@@ -89,12 +96,31 @@ import com.example.data.model.FulfillmentMode
 import com.example.data.model.MealSearchResult
 import com.example.data.model.MealTag
 import com.example.data.model.MealTagCategory
+import com.example.data.model.Vendor
 import com.example.domain.ServiceSearchResult
 import com.example.domain.SupplierSearchResult
 import com.example.ui.theme.ReefError
 import com.example.ui.theme.ReefSuccess
 import com.example.ui.theme.TabularPriceStyle
 import kotlin.math.roundToInt
+
+fun launchGoogleMapsDirections(context: Context, vendor: Vendor, walking: Boolean) {
+    val navUri = Uri.parse(
+        "google.navigation:q=${vendor.latitude},${vendor.longitude}${if (walking) "&mode=w" else ""}"
+    )
+    val navIntent = Intent(Intent.ACTION_VIEW, navUri)
+    val navStarted = runCatching { context.startActivity(navIntent) }.isSuccess
+    if (navStarted) return
+
+    val geoUri = Uri.parse(
+        "geo:${vendor.latitude},${vendor.longitude}?q=${Uri.encode("${vendor.name}, ${vendor.townOrCity}, Belize")}"
+    )
+    val geoStarted = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, geoUri)) }.isSuccess
+    if (geoStarted) return
+
+    val webUri = Uri.parse("https://maps.google.com/?q=${vendor.latitude},${vendor.longitude}")
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, webUri)) }
+}
 
 @Composable
 fun SponsoredProductTag(
@@ -317,6 +343,16 @@ fun MealResultCard(
                     )
                 }
 
+                val statusText = if (result.isOpenNow) "Open" else "Closed"
+                val reasonSnippet = result.matchReasons.firstOrNull() ?: result.vendor.hoursLabel
+                Text(
+                    text = "$statusText • $reasonSnippet",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (result.isOpenNow) ReefSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
                 Spacer(Modifier.height(2.dp))
 
                 Row(
@@ -330,12 +366,15 @@ fun MealResultCard(
                             style = TabularPriceStyle,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        val distanceEtaText = if (result.distanceMiles <= 1.2) {
+                            "${result.walkingMinutes} min walk • ${"%.1f".format(result.distanceMiles)} mi"
+                        } else if (fulfillmentMode == FulfillmentMode.DELIVERY) {
+                            "${result.estimatedMinutes} min • ${"%.1f".format(result.distanceMiles)} mi"
+                        } else {
+                            "Pickup ${result.estimatedMinutes} min • ${"%.1f".format(result.distanceMiles)} mi"
+                        }
                         Text(
-                            text = if (fulfillmentMode == FulfillmentMode.DELIVERY) {
-                                "${result.estimatedMinutes} min • ${"%.1f".format(result.distanceMiles)} mi"
-                            } else {
-                                "Pickup ${result.estimatedMinutes} min • ${"%.1f".format(result.distanceMiles)} mi"
-                            },
+                            text = distanceEtaText,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -586,8 +625,12 @@ fun ServiceProviderCard(
 fun TagFilterModalSheet(
     selectedTags: Set<MealTag>,
     radiusMiles: Int,
+    openNowOnly: Boolean,
+    maxPriceBzd: Double?,
     onToggleTag: (MealTag) -> Unit,
     onRadiusChange: (Int) -> Unit,
+    onToggleOpenNow: () -> Unit,
+    onSetMaxPriceBzd: (Double?) -> Unit,
     onClearAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -625,6 +668,54 @@ fun TagFilterModalSheet(
                 steps = 8,
                 modifier = Modifier.testTag("radius_slider")
             )
+
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Hours & Budget",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = openNowOnly,
+                    onClick = onToggleOpenNow,
+                    leadingIcon = {
+                        Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("Open Now") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+                FilterChip(
+                    selected = maxPriceBzd == null,
+                    onClick = { onSetMaxPriceBzd(null) },
+                    label = { Text("Any price") }
+                )
+                FilterChip(
+                    selected = maxPriceBzd == 15.0,
+                    onClick = { onSetMaxPriceBzd(if (maxPriceBzd == 15.0) null else 15.0) },
+                    label = { Text("Under BZ$15") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+                FilterChip(
+                    selected = maxPriceBzd == 22.0,
+                    onClick = { onSetMaxPriceBzd(if (maxPriceBzd == 22.0) null else 22.0) },
+                    label = { Text("Under BZ$22") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+            }
 
             MealTagCategory.entries.forEach { category ->
                 Spacer(Modifier.height(12.dp))
@@ -951,12 +1042,17 @@ fun OrderCheckoutSheet(
     fulfillmentMode: FulfillmentMode,
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
+    onReportIssue: (issueType: String, note: String) -> Unit = { _, _ -> },
     onConfirmOrder: (BelizeBankMethod, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     var selectedBank by remember { mutableStateOf(BelizeBankMethod.BELIZE_BANK) }
     var quantity by remember(mealResult.meal.id) { mutableStateOf(1) }
+    var showReportForm by remember(mealResult.meal.id) { mutableStateOf(false) }
+    var selectedIssue by remember(mealResult.meal.id) { mutableStateOf("Sold Out Today") }
+    var reportNote by remember(mealResult.meal.id) { mutableStateOf("") }
+    var reportSent by remember(mealResult.meal.id) { mutableStateOf(false) }
     val totalBzd = mealResult.meal.priceBzd * quantity
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -1035,11 +1131,32 @@ fun OrderCheckoutSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        val etaPart = if (mealResult.distanceMiles <= 1.2) {
+                            "${mealResult.walkingMinutes} min walk • ${fulfillmentMode.label} ~${mealResult.estimatedMinutes} min"
+                        } else {
+                            "${fulfillmentMode.label} ~${mealResult.estimatedMinutes} min"
+                        }
                         Text(
-                            text = "${fulfillmentMode.label} • ~${mealResult.estimatedMinutes} min • ${"%.1f".format(mealResult.distanceMiles)} mi • ★ ${mealResult.vendor.rating} (${mealResult.vendor.reviewCount})",
+                            text = "$etaPart • ${"%.1f".format(mealResult.distanceMiles)} mi • ★ ${mealResult.vendor.rating} (${mealResult.vendor.reviewCount})",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(Modifier.height(4.dp))
+                        val openLabel = if (mealResult.isOpenNow) "Open now" else "Currently closed"
+                        val streetSuffix = if (mealResult.vendor.streetHint.isNotBlank()) " • ${mealResult.vendor.streetHint}" else ""
+                        Text(
+                            text = "$openLabel • ${mealResult.vendor.hoursLabel}$streetSuffix",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (mealResult.isOpenNow) ReefSuccess else ReefError
+                        )
+                        if (mealResult.matchReasons.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Why suggested: ${mealResult.matchReasons.joinToString(" • ")}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = mealResult.meal.description,
@@ -1080,6 +1197,108 @@ fun OrderCheckoutSheet(
                             )
                         }
                         Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    launchGoogleMapsDirections(
+                                        context = context,
+                                        vendor = mealResult.vendor,
+                                        walking = mealResult.distanceMiles <= 1.2
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("directions_button"),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Filled.Directions, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Directions", style = MaterialTheme.typography.labelMedium)
+                            }
+                            if (mealResult.vendor.phoneNumber.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val telIntent = Intent(
+                                            Intent.ACTION_DIAL,
+                                            Uri.parse("tel:${mealResult.vendor.phoneNumber}")
+                                        )
+                                        runCatching { context.startActivity(telIntent) }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("call_vendor_button"),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Call", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        TextButton(
+                            onClick = { showReportForm = !showReportForm },
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("report_listing_toggle"),
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) {
+                            Icon(Icons.Filled.Flag, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (reportSent) "Issue reported — thank you" else "Report wrong price, hours, or sold out",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        AnimatedVisibility(visible = showReportForm) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp, bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf("Sold Out Today", "Wrong Price", "Closed Today", "Wrong Hours").forEach { issue ->
+                                        FilterChip(
+                                            selected = selectedIssue == issue,
+                                            onClick = { selectedIssue = issue },
+                                            label = { Text(issue, style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = reportNote,
+                                    onValueChange = { reportNote = it },
+                                    label = { Text("Optional quick note") },
+                                    placeholder = { Text("e.g., Price is BZ$14 today or closes at 3 PM") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        onReportIssue(selectedIssue, reportNote)
+                                        reportSent = true
+                                        showReportForm = false
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("submit_report_button"),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("Submit Report")
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
                         HorizontalDivider()
                         Spacer(Modifier.height(10.dp))
                         Row(

@@ -58,6 +58,15 @@ interface KainaDao {
 
     @Query("DELETE FROM favorite_meals WHERE mealId = :mealId")
     suspend fun deleteFavoriteMeal(mealId: String)
+
+    @Query("SELECT * FROM listing_reports ORDER BY reportedAtMillis DESC LIMIT 30")
+    fun observeListingReports(): Flow<List<ListingReportEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertListingReport(report: ListingReportEntity)
+
+    @Query("UPDATE listing_reports SET status = 'RESOLVED' WHERE id = :reportId")
+    suspend fun resolveListingReport(reportId: Long)
 }
 
 @Database(
@@ -67,9 +76,10 @@ interface KainaDao {
         OrderHistoryEntity::class,
         SupplierProductEntity::class,
         CustomDailyMealEntity::class,
-        FavoriteMealEntity::class
+        FavoriteMealEntity::class,
+        ListingReportEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class KainaDatabase : RoomDatabase() {
@@ -87,6 +97,22 @@ abstract class KainaDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS listing_reports (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "mealId TEXT NOT NULL, " +
+                        "mealTitle TEXT NOT NULL, " +
+                        "vendorName TEXT NOT NULL, " +
+                        "issueType TEXT NOT NULL, " +
+                        "note TEXT NOT NULL, " +
+                        "status TEXT NOT NULL DEFAULT 'OPEN', " +
+                        "reportedAtMillis INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): KainaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -94,7 +120,7 @@ abstract class KainaDatabase : RoomDatabase() {
                     KainaDatabase::class.java,
                     "kainabites_local.db"
                 )
-                    .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

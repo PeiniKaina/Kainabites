@@ -128,7 +128,12 @@ object SeedCatalog {
             supportsDelivery = true,
             supportsPickup = true,
             isGraceKennedyPartner = true,
-            socialPromoHandle = "fb.com/NeriesBelizeCity"
+            socialPromoHandle = "fb.com/NeriesBelizeCity",
+            openHour = 7,
+            closeHour = 21,
+            hoursLabel = "7:00 AM – 9:00 PM",
+            phoneNumber = "+501-223-4025",
+            streetHint = "Queen St & Daly St, Fort George"
         ),
         Vendor(
             id = "v_garifuna_hearth",
@@ -146,7 +151,12 @@ object SeedCatalog {
             supportsDelivery = true,
             supportsPickup = true,
             isGraceKennedyPartner = true,
-            socialPromoHandle = "fb.com/YurumeiHearthBZ"
+            socialPromoHandle = "fb.com/YurumeiHearthBZ",
+            openHour = 10,
+            closeHour = 21,
+            hoursLabel = "10:00 AM – 9:00 PM",
+            phoneNumber = "+501-223-5118",
+            streetHint = "4th St, King's Park"
         ),
         Vendor(
             id = "v_reef_shack",
@@ -164,7 +174,12 @@ object SeedCatalog {
             supportsDelivery = true,
             supportsPickup = true,
             isGraceKennedyPartner = true,
-            socialPromoHandle = "fb.com/HarbourConchBZ"
+            socialPromoHandle = "fb.com/HarbourConchBZ",
+            openHour = 10,
+            closeHour = 22,
+            hoursLabel = "10:00 AM – 10:00 PM",
+            phoneNumber = "+501-614-2980",
+            streetHint = "Marine Parade, Fort George"
         ),
         Vendor(
             id = "v_ital_roots",
@@ -181,7 +196,12 @@ object SeedCatalog {
             baseDeliveryMinutes = 24,
             supportsDelivery = true,
             supportsPickup = true,
-            isGraceKennedyPartner = false
+            isGraceKennedyPartner = false,
+            openHour = 8,
+            closeHour = 20,
+            hoursLabel = "8:00 AM – 8:00 PM",
+            phoneNumber = "+501-621-7740",
+            streetHint = "Princess Margaret Dr, King's Park"
         ),
         Vendor(
             id = "v_cayo_tamale",
@@ -198,7 +218,12 @@ object SeedCatalog {
             baseDeliveryMinutes = 30,
             supportsDelivery = true,
             supportsPickup = true,
-            isGraceKennedyPartner = true
+            isGraceKennedyPartner = true,
+            openHour = 7,
+            closeHour = 19,
+            hoursLabel = "7:00 AM – 7:00 PM",
+            phoneNumber = "+501-605-8812",
+            streetHint = "Buttonwood Bay Blvd"
         ),
         Vendor(
             id = "v_dragon_belize",
@@ -215,7 +240,12 @@ object SeedCatalog {
             baseDeliveryMinutes = 26,
             supportsDelivery = true,
             supportsPickup = false,
-            isGraceKennedyPartner = true
+            isGraceKennedyPartner = true,
+            openHour = 11,
+            closeHour = 23,
+            hoursLabel = "11:00 AM – 11:00 PM",
+            phoneNumber = "+501-224-8890",
+            streetHint = "Philip Goldson Hwy Mile 2"
         ),
         Vendor(
             id = "v_pg_walagante",
@@ -233,7 +263,12 @@ object SeedCatalog {
             supportsDelivery = true,
             supportsPickup = true,
             isGraceKennedyPartner = true,
-            socialPromoHandle = "fb.com/WalaganteKitchenPG"
+            socialPromoHandle = "fb.com/WalaganteKitchenPG",
+            openHour = 8,
+            closeHour = 21,
+            hoursLabel = "8:00 AM – 9:00 PM",
+            phoneNumber = "+501-722-2410",
+            streetHint = "Front St Waterfront, Punta Gorda"
         ),
         Vendor(
             id = "v_pg_toledo_spice",
@@ -251,7 +286,12 @@ object SeedCatalog {
             supportsDelivery = true,
             supportsPickup = true,
             isGraceKennedyPartner = true,
-            socialPromoHandle = "fb.com/PGToledoGrill"
+            socialPromoHandle = "fb.com/PGToledoGrill",
+            openHour = 7,
+            closeHour = 20,
+            hoursLabel = "7:00 AM – 8:00 PM",
+            phoneNumber = "+501-620-3319",
+            streetHint = "Main St near PG Central Park"
         ),
         Vendor(
             id = "v_dangriga_gulisi",
@@ -269,7 +309,12 @@ object SeedCatalog {
             supportsDelivery = true,
             supportsPickup = true,
             isGraceKennedyPartner = true,
-            socialPromoHandle = "fb.com/GulisiDangriga"
+            socialPromoHandle = "fb.com/GulisiDangriga",
+            openHour = 7,
+            closeHour = 20,
+            hoursLabel = "7:00 AM – 8:00 PM",
+            phoneNumber = "+501-522-2094",
+            streetHint = "St. Vincent St, Dangriga"
         ),
         Vendor(
             id = "v_belmopan_grill",
@@ -286,7 +331,12 @@ object SeedCatalog {
             baseDeliveryMinutes = 20,
             supportsDelivery = true,
             supportsPickup = true,
-            isGraceKennedyPartner = true
+            isGraceKennedyPartner = true,
+            openHour = 6,
+            closeHour = 19,
+            hoursLabel = "6:00 AM – 7:00 PM",
+            phoneNumber = "+501-822-3540",
+            streetHint = "Market Plaza, Belmopan"
         ),
         Vendor(
             id = "v_san_ignacio_burns",
@@ -303,7 +353,12 @@ object SeedCatalog {
             baseDeliveryMinutes = 22,
             supportsDelivery = true,
             supportsPickup = true,
-            isGraceKennedyPartner = true
+            isGraceKennedyPartner = true,
+            openHour = 7,
+            closeHour = 21,
+            hoursLabel = "7:00 AM – 9:00 PM",
+            phoneNumber = "+501-824-2190",
+            streetHint = "Burns Ave, San Ignacio"
         ),
         Vendor(
             id = "v_san_pedro_palapa",
@@ -320,7 +375,12 @@ object SeedCatalog {
             baseDeliveryMinutes = 22,
             supportsDelivery = true,
             supportsPickup = true,
-            isGraceKennedyPartner = true
+            isGraceKennedyPartner = true,
+            openHour = 10,
+            closeHour = 22,
+            hoursLabel = "10:00 AM – 10:00 PM",
+            phoneNumber = "+501-226-4412",
+            streetHint = "Barrier Reef Dr, San Pedro"
         ),
         Vendor(
             id = "v_orange_walk_tacos",
@@ -338,7 +398,12 @@ object SeedCatalog {
             supportsDelivery = true,
             supportsPickup = true,
             isGraceKennedyPartner = true,
-            socialPromoHandle = "fb.com/SugarCityTacosOW"
+            socialPromoHandle = "fb.com/SugarCityTacosOW",
+            openHour = 6,
+            closeHour = 14,
+            hoursLabel = "6:00 AM – 2:00 PM",
+            phoneNumber = "+501-322-2780",
+            streetHint = "Queen Victoria Ave, Orange Walk"
         ),
         Vendor(
             id = "v_corozal_bay",
@@ -355,7 +420,12 @@ object SeedCatalog {
             baseDeliveryMinutes = 19,
             supportsDelivery = true,
             supportsPickup = true,
-            isGraceKennedyPartner = false
+            isGraceKennedyPartner = false,
+            openHour = 9,
+            closeHour = 21,
+            hoursLabel = "9:00 AM – 9:00 PM",
+            phoneNumber = "+501-422-3011",
+            streetHint = "1st Ave Bayfront, Corozal"
         )
     )
 

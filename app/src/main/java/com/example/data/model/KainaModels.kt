@@ -90,8 +90,21 @@ data class Vendor(
     val supportsDelivery: Boolean,
     val supportsPickup: Boolean,
     val isGraceKennedyPartner: Boolean,
-    val socialPromoHandle: String? = null
-)
+    val socialPromoHandle: String? = null,
+    val openHour: Int = 7,
+    val closeHour: Int = 21,
+    val hoursLabel: String = "7:00 AM – 9:00 PM",
+    val phoneNumber: String = "+501-223-4100",
+    val streetHint: String = ""
+) {
+    fun isOpenAtHour(hour24: Int): Boolean {
+        return if (openHour <= closeHour) {
+            hour24 in openHour until closeHour
+        } else {
+            hour24 >= openHour || hour24 < closeHour
+        }
+    }
+}
 
 data class MealItem(
     val id: String,
@@ -121,7 +134,9 @@ data class MealSearchResult(
     val estimatedMinutes: Int,
     val geohash: String,
     val matchScore: Int,
-    val matchReasons: List<String>
+    val matchReasons: List<String>,
+    val walkingMinutes: Int = 0,
+    val isOpenNow: Boolean = true
 )
 
 data class ServiceProvider(

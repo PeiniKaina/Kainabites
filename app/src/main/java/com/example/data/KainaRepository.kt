@@ -3,6 +3,7 @@ package com.example.data
 import com.example.data.local.CustomDailyMealEntity
 import com.example.data.local.FavoriteMealEntity
 import com.example.data.local.KainaDao
+import com.example.data.local.ListingReportEntity
 import com.example.data.local.MealAvailabilityEntity
 import com.example.data.local.OrderHistoryEntity
 import com.example.data.local.SupplierProductEntity
@@ -44,6 +45,9 @@ class KainaRepository(private val dao: KainaDao) {
 
     fun observeFavoriteMealIds(): Flow<Set<String>> =
         dao.observeFavoriteMealIds().map { it.toSet() }
+
+    fun observeListingReports(): Flow<List<ListingReportEntity>> =
+        dao.observeListingReports()
 
     suspend fun ensureSeeded() {
         val currentPrefs = dao.observePreferences().firstOrNull()
@@ -202,6 +206,30 @@ class KainaRepository(private val dao: KainaDao) {
         if (meals.isNotEmpty()) {
             dao.upsertCustomDailyMeals(meals)
         }
+    }
+
+    suspend fun submitListingReport(
+        mealId: String,
+        mealTitle: String,
+        vendorName: String,
+        issueType: String,
+        note: String
+    ) {
+        dao.insertListingReport(
+            ListingReportEntity(
+                mealId = mealId,
+                mealTitle = mealTitle,
+                vendorName = vendorName,
+                issueType = issueType,
+                note = note.trim(),
+                status = "OPEN",
+                reportedAtMillis = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun resolveListingReport(reportId: Long) {
+        dao.resolveListingReport(reportId)
     }
 
     companion object {
