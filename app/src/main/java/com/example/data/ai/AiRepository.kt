@@ -196,20 +196,45 @@ class GeminiAiRepository : AiRepository {
             $catalogLines
         """.trimIndent()
 
-        val rawJson = runWithFallback { model ->
-            val buffer = StringBuilder()
-            model.generateContentStream(prompt).collect { chunk ->
-                val delta = chunk.text
-                if (!delta.isNullOrEmpty()) {
-                    buffer.append(delta)
+        val rawJson = try {
+            runWithFallback { model ->
+                val buffer = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    val delta = chunk.text
+                    if (!delta.isNullOrEmpty()) {
+                        buffer.append(delta)
+                    }
+                }
+                val streamed = buffer.toString().trim()
+                if (streamed.isNotBlank()) {
+                    streamed
+                } else {
+                    model.generateContent(prompt).text.orEmpty().trim()
                 }
             }
-            val streamed = buffer.toString().trim()
-            if (streamed.isNotBlank()) {
-                streamed
-            } else {
-                model.generateContent(prompt).text.orEmpty().trim()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            val msg = e.message.orEmpty()
+            if ("FirebaseApp is not initialized" in msg) {
+                Log.e(TAG, "FirebaseApp is not initialized in this build", e)
+                throw IllegalStateException(
+                    "Ask AI isn't connected in this APK build yet (missing Firebase google-services.json). " +
+                        "Rebuild from AI Studio or push app/google-services.json to GitHub. " +
+                        "Discover, Map, and Hub search still work offline."
+                )
             }
+            throw e
+        } catch (e: Exception) {
+            val msg = e.message.orEmpty()
+            if ("app check" in msg.lowercase() || "403" in msg) {
+                Log.e(TAG, "Firebase App Check rejected request", e)
+                throw IllegalStateException(
+                    "Ask AI was blocked by Firebase App Check on this test build. " +
+                        "Register this phone's debug token in Firebase Console or install a signed release build."
+                )
+            }
+            throw e
         }
 
         if (rawJson.isBlank()) {
